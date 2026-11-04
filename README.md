@@ -1,36 +1,570 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nomadica — Premium Travel Lifestyle Apparel & Adventure Wear
 
-## Getting Started
+[![Next.js](https://img.shields.io/badge/Next.js-16.2.7-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.2.4-blue?style=for-the-badge&logo=react)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?style=for-the-badge&logo=tailwindcss)](https://tailwindcss.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178c6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Shopify](https://img.shields.io/badge/Shopify-Storefront_&_Admin_GraphQL-95BF47?style=for-the-badge&logo=shopify)](https://shopify.dev/)
+[![Razorpay](https://img.shields.io/badge/Razorpay-Payment_Gateway-0C2340?style=for-the-badge&logo=razorpay)](https://razorpay.com/)
+[![Deployment](https://img.shields.io/badge/Deployed-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/)
 
-First, run the development server:
+**Nomadica** is an editorial, headless e-commerce platform crafted for modern adventurers, creators, and travelers. Designed with an earthy luxury visual identity, it pairs high-performance Next.js 16 App Router architecture with Shopify's GraphQL APIs, custom Metaobject data structures, interactive color grouping, Razorpay payment processing, and comprehensive SEO structured data.
+
+---
+
+## Table of Contents
+
+- [1. Project Overview & Vision](#1-project-overview--vision)
+- [2. Tech Stack & Architecture](#2-tech-stack--architecture)
+- [3. What Has Been Built (Key Features)](#3-what-has-been-built-key-features)
+- [4. Complete Codebase Index](#4-complete-codebase-index)
+- [5. Frontend Route Matrix](#5-frontend-route-matrix)
+- [6. Backend API Route Matrix](#6-backend-api-route-matrix)
+- [7. Shopify Headless Integration & Data Modeling](#7-shopify-headless-integration--data-modeling)
+- [8. Payment Processing Pipeline](#8-payment-processing-pipeline)
+- [9. Rate Limiting & Security](#9-rate-limiting--security)
+- [10. SEO, Schema & Social Graph](#10-seo-schema--social-graph)
+- [11. Environment Variables Configuration](#11-environment-variables-configuration)
+- [12. Getting Started & How to Run](#12-getting-started--how-to-run)
+- [13. Testing & Performance Benchmarks](#13-testing--performance-benchmarks)
+- [14. Production Deployment & Post-SEO Checklist](#14-production-deployment--post-seo-checklist)
+
+---
+
+## 1. Project Overview & Vision
+
+Nomadica was built from the ground up as a bespoke travel lifestyle storefront. Instead of relying on monolithic Shopify themes, the project decouples the frontend to deliver:
+
+1. **Sub-second Navigation & Fluid Interactivity**: Ultra-fast App Router page transitions, optimistic UI updates, and intelligent client caching.
+2. **Editorial Aesthetics**: Custom design tokens featuring warm sand palettes (`#FAF9F7`), gold/leather accents (`#c4a77d`), forest green details (`#1a5d3a`), and paired typography (*Playfair Display* for serif editorial headlines + *Montserrat* for body text).
+3. **Smart Product Grouping & Swatches**: Individual Shopify color products are automatically consolidated into unified style cards with interactive color swatches.
+4. **Resilient Dual-Mode Operation**: The app connects natively to live Shopify Storefront and Admin GraphQL APIs, but includes a built-in mock fallback engine so development, testing, and UI work continue seamlessly even offline or without active API credentials.
+
+---
+
+## 2. Tech Stack & Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Nomadica Client (Browser)                       │
+│  React 19 Server & Client Components · Framer Motion · Lucide Icons    │
+└────────────────────────────────────┬───────────────────────────────────┘
+                                     │
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                      Next.js 16 App Router & Proxy                     │
+│  - Edge/Node Request Proxy (proxy.ts) with TokenBucket Rate Limiter    │
+│  - Dynamic Metadata & JSON-LD Structured Data Generators               │
+│  - Dynamic Sitemap & Robots.txt Handlers                               │
+└───────────────────┬─────────────────────────────────┬──────────────────┘
+                    │                                 │
+                    ▼                                 ▼
+┌──────────────────────────────────────┐  ┌──────────────────────────────┐
+│       Nomadica REST/JSON APIs        │  │       Razorpay Gateway       │
+│  /api/products, /api/collections     │  │  - Order Creation            │
+│  /api/cart, /api/wishlist            │  │  - HMAC SHA256 Signature     │
+│  /api/checkout, /api/orders          │  │    Verification              │
+│  /api/auth, /api/customers           │  │  - Cash on Delivery (COD)    │
+└───────────────────┬──────────────────┘  └──────────────────────────────┘
+                    │
+         ┌──────────┴──────────┐
+         ▼                     ▼
+┌──────────────────┐  ┌──────────────────┐
+│ Shopify GraphQL  │  │ Mock Data Engine │
+│ - Storefront API │  │ (Local Fallback) │
+│ - Admin API      │  │ MOCK_PRODUCTS    │
+│   (Draft Orders) │  │ MOCK_COLLECTIONS │
+└──────────────────┘  └──────────────────┘
+```
+
+### Core Technologies
+
+| Category | Technology | Purpose |
+|---|---|---|
+| **Framework** | Next.js 16.2.7 (App Router) | Server Components, dynamic streaming, async params, metadata generation |
+| **Library** | React 19.2.4 & React DOM 19.2.4 | Modern concurrent rendering, hooks, and lifecycle management |
+| **Styling** | Tailwind CSS v4 & PostCSS | Utility-first styling with custom theme CSS variables and animations |
+| **Icons & Typography** | Lucide React, Flaticon UIcons, Google Fonts | Playfair Display & Montserrat |
+| **E-Commerce API** | Shopify Storefront & Admin GraphQL (2024-01) | Catalog retrieval, customer auth, cart management, draft orders |
+| **Payment Gateway** | Razorpay SDK (`razorpay@^2.9.6`) | Indian and international cards, UPI QR payments, webhook signatures |
+| **Security** | Custom Token Bucket Limiter (`lib/rate-limit/tokenBucket.ts`) | Sliding window rate limiting across `/api/*` routes |
+| **Animation** | Framer Motion (`^12.40.0`) | Smooth micro-interactions, modal overlays, slide-overs |
+| **Testing** | k6 (`k6_testing.js`) | Load, stress, and rate-limit verification |
+
+---
+
+## 3. What Has Been Built (Key Features)
+
+### 🛍️ Dynamic Catalog & Shop System
+- **Automated Color Swatch Grouping (`utils/productGroup.ts`)**: Intelligent algorithm grouping separate Shopify products sharing the base style name (e.g. `White Destination Waffle Boxy Fit Tee` and `Black Destination Waffle Boxy Fit Tee`) into a single product card with interactive color swatches.
+- **Metaobject Lifestyle Mockups**: Fetches custom Shopify Metaobjects (`custom.product_type_configuration`) to dynamically attach editorial model mockups to product cards.
+- **Multi-Dimensional Filter Bar (`utils/productFilters.ts`)**: Filters simultaneously by Category/Collection, Color, Size, and Price Range, with instant sorting (*Featured*, *Price: Low to High*, *Price: High to Low*, *Newest*).
+- **Curated Rails & Feeds**: Dedicated views for `/shop/new-arrivals`, `/shop/best-sellers`, and `/shop/collections`.
+
+### 🔍 Interactive Product Details Page (PDP)
+- **Responsive Image Lightbox**: High-res thumbnail selection, smooth hover transitions, and fullscreen image lightbox zoom.
+- **Variant & Swatch Selector**: Interactive color swatches that preview variant images on hover and lock in on click.
+- **Size Chart & Fit Guide**: Modal popup with detailed chest, shoulder, and length measurements.
+- **Product Information Accordions**: Smooth collapsible accordions for *Product Details*, *Fabric & Care*, *Fit & Sizing*, and *Shipping & Returns*.
+- **Direct Wishlist & Cart Actions**: Instant feedback buttons with toast notices and guest login prompts.
+
+### 🛒 Cart & Wishlist System
+- **Persistent Cart**: Client-side synchronization (`localStorage` + Storefront API) with line-item quantity controls and removal.
+- **Free Shipping Calculator**: Real-time progress bar computing remaining cart value required for complimentary shipping.
+- **Discount & Promo Codes**: Client-side promo code validation with dynamic cart discount calculation.
+- **Move-to-Wishlist**: Instant transfer of cart line items to the customer wishlist.
+- **Cross-Component Events**: Real-time header badge updates via window `cart-updated` dispatchers.
+
+### 💳 Robust Checkout & Payment Architecture
+- **Dual Payment Integration**:
+  - **Razorpay**: Server-side order creation (`amount` in paise), secure client-side popup SDK checkout, and server-side HMAC SHA256 signature verification.
+  - **Cash on Delivery (COD)**: Zero upfront charge checkout option.
+  - **Mock Payment Gateway (`lib/payment/mock-gateway.ts`)**: Built-in test harness with simulated card numbers (`1` = approve, `2` = decline, `3` = error) for rapid testing without merchant credentials.
+- **Shopify Merchant Order Transition**: Automatically generates a Shopify `DraftOrder` via Admin API with decoded GIDs and completes it (`draftOrderComplete`) to reflect directly in the Shopify Merchant Dashboard.
+- **Guest & Authenticated Checkout**: Seamless address auto-population for logged-in users alongside guest checkout support.
+
+### 👤 Customer Account Management
+- **Shopify Customer Auth**: Full login, signup, token storage, and session cookie synchronization (`utils/hooks/useAuth.ts`).
+- **Customer Dashboard**: Overview of orders, default addresses, and profile details.
+- **Address Book**: Full CRUD operations (Add, Edit, Delete, Set as Default) for multiple shipping destinations.
+- **Order History**: Comprehensive order history listing items, totals, dates, and order status pills.
+- **Order Tracking (`/order-tracking`)**: Public order lookup engine by Order Number (e.g., `NMD-2047`) and email/phone, rendering a 5-step progress timeline (*Order Placed* → *Processing* → *Shipped* → *Out for Delivery* → *Delivered*).
+
+### 📖 Editorial Brand Journal & Travel Shorts
+- **Brand Journal (`/journal`)**: Full blog system pulling from Shopify articles with tags, excerpts, published dates, reading time calculation (`getReadingTime`), and related article rails.
+- **Social Sharing**: Native share links for WhatsApp, Twitter/X, LinkedIn, and one-click Clipboard copy (`components/journal/ShareButtons.tsx`).
+- **Curated Travel Shorts (`/brand/story`)**: Curated 4K vertical travel video gallery (9:16 aspect ratio) with infinite pagination, memoized video cards, and embedded video modal playback.
+- **Brand Story & Sustainability Pages**: Dedicated pages detailing the brand's travel ethos, eco-conscious fabrics, and ethical sourcing practices.
+
+### 🛡️ Enterprise Security & Rate Limiting
+- **In-Memory Token Bucket Limiter (`lib/rate-limit/tokenBucket.ts`)**: 100 capacity bucket with 20 tokens/sec refill rate, preventing API abuse, scraper spikes, and DDoS attempts.
+- **Global Proxy Middleware (`proxy.ts`)**: Intercepts all `/api/*` traffic, returning standard `429 Too Many Requests` status codes and `X-RateLimit-*` headers with periodic bucket garbage collection.
+
+### 🌐 SEO & Structured Data Engine
+- **JSON-LD Schema Modules**: Custom schemas for `Organization`, `WebSite`, `Product`, `CollectionPage`, `BlogPosting`, `BreadcrumbList`, and `FAQPage`.
+- **Dynamic Sitemap (`app/sitemap.ts`)**: Real-time generation of sitemap URLs indexing all static pages, active products, collections, and journal articles.
+- **Crawler Optimization (`app/robots.ts`)**: Guides crawlers to public catalogs while shielding private checkout, cart, and account routes.
+- **Social Graph & Metadata (`lib/seo/metadata.ts`)**: Unified helper generating OpenGraph, Twitter Cards, and canonical URLs.
+
+---
+
+## 4. Complete Codebase Index
+
+Below is the directory structure detailing every major file and its responsibility:
+
+```text
+nomadica/
+├── app/                                 # Next.js 16 App Router root
+│   ├── account/                         # Customer Account portal
+│   │   ├── addresses/page.tsx           # Address book management (CRUD)
+│   │   ├── login/page.tsx               # Customer login form
+│   │   ├── orders/page.tsx              # Order history & status listing
+│   │   ├── profile/page.tsx             # Customer profile settings
+│   │   ├── signup/page.tsx              # New customer registration
+│   │   ├── wishlist/page.tsx            # Customer saved items view
+│   │   └── page.tsx                     # Account overview dashboard
+│   ├── api/                             # Serverless Route Handlers
+│   │   ├── auth/                        # Auth endpoints (login, register, logout, status, callback)
+│   │   ├── cart/                        # Cart endpoints (create, fetch, update, remove lines)
+│   │   ├── checkout/route.ts            # Razorpay order create, verify & Shopify order sync
+│   │   ├── collections/                 # Collection endpoints (list, get by ID, get by handle)
+│   │   ├── customers/                   # Customer profile & address endpoints
+│   │   ├── dev/generate-token/          # Dev token utility
+│   │   ├── journal/route.ts             # Blog articles listing endpoint
+│   │   ├── mockups/route.ts             # Metaobject lifestyle mockups lookup
+│   │   ├── orders/                      # Orders listing & tracking endpoints
+│   │   ├── products/                    # Product catalog endpoints (list, by ID, by handle)
+│   │   ├── search/route.ts              # Product search query endpoint
+│   │   ├── travel-shorts/route.ts       # Curated travel video feed
+│   │   └── wishlist/                    # Customer wishlist endpoints
+│   ├── brand/                           # Editorial brand pages
+│   │   ├── about/page.tsx               # Brand heritage & values
+│   │   ├── story/page.tsx               # Travel Shorts 4K video showcase
+│   │   ├── sustainability/page.tsx      # Eco-fabrics & ethical mission
+│   │   └── page.tsx                     # Brand index landing page
+│   ├── cart/page.tsx                    # Full-page shopping cart with promo code calculator
+│   ├── checkout/page.tsx                # Checkout page with Razorpay, COD & Mock card modes
+│   ├── collections/[handle]/page.tsx    # Dynamic collection catalog page
+│   ├── journal/                         # Editorial travel journal
+│   │   ├── [slug]/page.tsx              # Full article reader with social share buttons
+│   │   ├── JournalGridClient.tsx        # Filterable journal grid & search
+│   │   └── page.tsx                     # Journal homepage
+│   ├── maintenance/page.tsx             # Maintenance standby page
+│   ├── not-found.tsx                    # Custom branded 404 handler
+│   ├── order-tracking/page.tsx          # Real-time order tracker
+│   ├── products/[handle]/page.tsx       # Dynamic product detail page (PDP)
+│   ├── shop/                            # Shop landing & curated views
+│   │   ├── best-sellers/page.tsx        # Best sellers collection
+│   │   ├── collections/page.tsx         # Collections index overview
+│   │   ├── new-arrivals/page.tsx        # New arrivals collection
+│   │   ├── product-details/             # PDP Client component (ProductDetailClient.tsx)
+│   │   ├── search/page.tsx              # Dedicated search results page
+│   │   └── page.tsx                     # All-products catalog with sidebar filters
+│   ├── support/                         # Customer support & legal pages
+│   │   ├── contact/page.tsx             # Contact inquiry form & details
+│   │   ├── faq/page.tsx                 # Frequently asked questions accordion
+│   │   ├── privacy-policy/page.tsx      # Privacy policy
+│   │   ├── return-policy/page.tsx       # Return & exchange policy
+│   │   ├── shipping-policy/page.tsx     # Shipping terms & timelines
+│   │   ├── terms/page.tsx               # Terms of service
+│   │   └── page.tsx                     # Support hub landing
+│   ├── ClientLayout.tsx                 # Route change scroll-reset wrapper
+│   ├── globals.css                      # Tailwind CSS v4 design tokens & keyframes
+│   ├── layout.tsx                       # Root layout with fonts, GA, and JSON-LD schemas
+│   ├── page.tsx                         # Editorial Homepage
+│   ├── robots.ts                        # Dynamic robots.txt generator
+│   └── sitemap.ts                       # Dynamic XML sitemap generator
+├── components/                          # Modular React components
+│   ├── api/api.tsx                      # Centralized typed API client facade
+│   ├── brand/                           # Brand hero & story galleries
+│   ├── journal/ShareButtons.tsx         # Social share buttons (WhatsApp, X, LinkedIn, Copy)
+│   ├── layout/                          # Global navigation components
+│   │   ├── Navbar.tsx                   # Main navigation header with dropdowns & drawers
+│   │   └── Footer.tsx                   # Editorial footer with links & newsletter
+│   ├── seo/                             # SEO helpers
+│   │   ├── GoogleAnalytics.tsx          # GA4 and GTM script injection
+│   │   └── JsonLd.tsx                   # JSON-LD script renderer
+│   ├── shop/                            # E-commerce shopping components
+│   │   ├── CollectionClient.tsx         # Filterable catalog engine
+│   │   ├── ProductCard.tsx              # Smart card with swatches, hover zoom, wishlist
+│   │   ├── ProductCarouselSection.tsx   # Reusable horizontal product carousel
+│   │   ├── QuickViewModal.tsx           # Fast product preview popup
+│   │   ├── ShopFilterBar.tsx            # Desktop & mobile filter bar
+│   │   └── WishlistCard.tsx             # Saved item card
+│   └── ui/                              # Atomic UI components
+│       ├── PageLoader.tsx               # Page transition spinner
+│       ├── SearchInput.tsx              # Search input with live clear
+│       └── SnowBallLoader.tsx           # Custom branded loader
+├── lib/                                 # Server & shared utility libraries
+│   ├── images/shopifyImage.ts           # Shopify CDN image loader & size optimizer
+│   ├── payment/mock-gateway.ts          # Offline/dev simulated card payment gateway
+│   ├── rate-limit/tokenBucket.ts        # In-memory token bucket rate limiter
+│   ├── schema/                          # JSON-LD schema builders
+│   │   ├── article.ts                   # BlogPosting schema
+│   │   ├── brand.ts                     # Brand schema
+│   │   ├── breadcrumb.ts                # BreadcrumbList schema
+│   │   ├── collection.ts                # CollectionPage schema
+│   │   ├── faq.ts                       # FAQPage schema
+│   │   ├── organization.ts              # Organization schema
+│   │   ├── product.ts                   # Product schema with pricing & availability
+│   │   └── website.ts                   # WebSite schema with SiteNavigationElement
+│   ├── seo/                             # SEO utilities
+│   │   ├── canonical.ts                 # Dynamic canonical URL builder
+│   │   └── metadata.ts                  # OpenGraph & Twitter metadata generator
+│   └── shopify/                         # Shopify GraphQL API Client
+│       ├── auth.ts                      # OAuth handler for admin dev flows
+│       ├── client.ts                    # Base ShopifyClient, StorefrontClient, AdminClient
+│       ├── journal.ts                   # Blog articles GraphQL fetchers & reading time
+│       ├── products.ts                  # Product & collection fetchers + mock fallbacks
+│       └── queries.ts                   # Storefront & Admin GraphQL queries and mutations
+├── public/                              # Static public assets (banners, logos, textures)
+├── utils/                               # Helper functions and hooks
+│   ├── env.ts                           # Environment detection and variable parser
+│   ├── errors.ts                        # Error wrappers and loggers
+│   ├── mockData.ts                      # Rich fallback catalog (products, orders, addresses)
+│   ├── productFilters.ts                # Multi-attribute filtering & sorting algorithms
+│   ├── productGroup.ts                  # Swatch grouping & base style parser
+│   ├── shopifySession.ts                # Server-side Shopify session persistence
+│   └── hooks/useAuth.ts                 # Client authentication state hook & cookie sync
+├── k6_testing.js                        # k6 load, stress, and rate-limiting test suite
+├── proxy.ts                             # Next.js request proxy / middleware for rate limiting
+├── shopify.app.toml                     # Shopify Custom App configuration & scopes
+├── POST_SEO.md                          # Post-deployment SEO verification checklist
+└── SHOPIFY_PRODUCT_SETUP_GUIDE.md       # Product setup and swatch publishing manual
+```
+
+---
+
+## 5. Frontend Route Matrix
+
+| Route Path | Type | Description |
+|---|---|---|
+| `/` | SSR / Dynamic | Editorial homepage with hero slider, new arrivals rail, best sellers rail, category showcase, and journal preview |
+| `/shop` | SSR + Client | Full catalog browsing with interactive sidebar filters (Category, Color, Size, Sort) |
+| `/shop/new-arrivals` | SSR + Client | Curated new product arrivals feed |
+| `/shop/best-sellers` | SSR + Client | High-demand best-selling travel garments |
+| `/shop/collections` | SSR + Client | Complete directory of signature collections |
+| `/collections/[handle]` | SSR + Client | Collection-specific catalog (e.g., `/collections/adventure-and-trekking`) |
+| `/products/[handle]` | SSR + Dynamic | Comprehensive Product Detail Page with image gallery, swatches, size chart modal, and related rail |
+| `/cart` | Client | Full shopping cart with discount code input, quantity modification, and free shipping progress |
+| `/checkout` | Client | Multi-step checkout with address form, Razorpay integration, Cash on Delivery, and Mock Card test mode |
+| `/order-tracking` | Client | Real-time order progress tracker querying order number and customer email/phone |
+| `/account` | Authenticated | Customer dashboard displaying profile summary, recent orders, and default address |
+| `/account/login` | Client | Customer login with email/password authentication |
+| `/account/signup` | Client | New customer account creation |
+| `/account/orders` | Authenticated | Order history with item details and status badges |
+| `/account/addresses` | Authenticated | Address book supporting adding, editing, deleting, and setting default shipping addresses |
+| `/account/wishlist` | Authenticated | Saved customer wishlist items with move-to-cart functionality |
+| `/journal` | SSR / Dynamic | Brand editorial journal with tag filters and article cards |
+| `/journal/[slug]` | SSR / Dynamic | Single journal article reader with social share icons and related articles |
+| `/brand/story` | Client | 4K vertical Travel Shorts video showcase with modal player |
+| `/brand/about` | Static / SSR | Brand philosophy, history, and narrative |
+| `/brand/sustainability`| Static / SSR | Sustainable materials, circularity, and ethical production statement |
+| `/support/*` | Static / SSR | Support hub, contact form, FAQ accordions, and legal policy pages |
+| `/sitemap.xml` | Server Generated | Dynamic XML sitemap indexing all valid resources |
+| `/robots.txt` | Server Generated | Crawler directive configuration |
+
+---
+
+## 6. Backend API Route Matrix
+
+All API endpoints reside under `/app/api/` and are rate-limited via `proxy.ts`:
+
+| Method | Endpoint | Description | Auth Required |
+|---|---|---|---|
+| `GET` | `/api/products` | Lists products with pagination (`first`, `after`) | Public |
+| `GET` | `/api/products/[id]` | Fetches a single product by Shopify GID | Public |
+| `GET` | `/api/products/handle/[handle]` | Fetches a product by its URL handle | Public |
+| `GET` | `/api/collections` | Retrieves all store collections | Public |
+| `GET` | `/api/collections/[id]` | Retrieves a collection by its GID | Public |
+| `GET` | `/api/collections/handle/[handle]` | Retrieves a collection and its products by handle | Public |
+| `GET` | `/api/search?q={query}` | Searches products across title, tags, and productType | Public |
+| `GET` | `/api/mockups` | Resolves Shopify Metaobject lifestyle mockup mappings | Public |
+| `GET` | `/api/journal` | Returns Shopify blog articles with pagination | Public |
+| `GET` | `/api/travel-shorts` | Delivers curated 4K travel video feed | Public |
+| `GET` | `/api/cart/[id]` | Retrieves current cart lines, totals, and checkout URL | Public / Session |
+| `POST` | `/api/cart` | Creates a new cart with initial line items | Public / Session |
+| `POST` | `/api/cart/[id]` | Updates lines, changes quantities, or removes line items | Public / Session |
+| `POST` | `/api/checkout` | Creates/verifies Razorpay orders & syncs Shopify Draft Orders | Public / Guest / Customer |
+| `POST` | `/api/auth/login` | Exchanges customer credentials for a Storefront Customer Token | Public |
+| `POST` | `/api/auth/register` | Registers a new customer account in Shopify | Public |
+| `POST` | `/api/auth/logout` | Clears customer authentication cookies and session state | Authenticated |
+| `GET` | `/api/auth/status` | Validates session token and returns active customer data | Authenticated |
+| `GET` | `/api/customers/profile` | Fetches customer details (name, email, phone) | Authenticated |
+| `PUT` | `/api/customers/profile` | Updates customer profile fields | Authenticated |
+| `GET` | `/api/customers/addresses` | Lists all customer shipping addresses | Authenticated |
+| `POST` | `/api/customers/addresses` | Creates, updates, deletes, or defaults shipping addresses | Authenticated |
+| `GET` | `/api/orders` | Retrieves customer order history | Authenticated |
+| `POST` | `/api/orders/track` | Public tracking query by Order Number & Email/Phone | Public |
+| `GET` | `/api/wishlist` | Retrieves customer wishlist items | Authenticated / Local |
+| `POST` | `/api/wishlist` | Adds a product to customer wishlist | Authenticated / Local |
+| `DELETE`| `/api/wishlist/[id]` | Removes a product from customer wishlist | Authenticated / Local |
+
+---
+
+## 7. Shopify Headless Integration & Data Modeling
+
+Nomadica communicates directly with Shopify via the **Storefront GraphQL API** (for read-heavy public browsing) and the **Admin GraphQL API** (for privileged order creation).
+
+### Title Naming Convention for Automated Swatches
+To take advantage of Nomadica's automatic client-side color swatch grouping (`utils/productGroup.ts`), products in Shopify are titled with their color prefix:
+
+```text
+[Color Name] [Base Style / Graphic Name]
+```
+
+#### Examples:
+- `White Destination Waffle Boxy Fit Tee`
+- `Black Destination Waffle Boxy Fit Tee`
+- `Denim Wash Boxy Fit Tees`
+- `Pink Trekking Shirts`
+
+Nomadica detects common base names, strips the color prefix, and combines multiple color products into **a single product card with selectable color swatches**.
+
+### Metaobject Lifestyle Mockups
+Lifestyle photos and product type configurations are linked via Shopify Metaobjects:
+- **Namespace**: `custom`
+- **Key**: `product_type_configuration` or `product_type`
+- **Fields**: `entryName`, `displayName`, `mockupImage`
+
+When present, the frontend extracts the lifestyle model shot and layers it into product hover states and collection cards.
+
+---
+
+## 8. Payment Processing Pipeline
+
+The checkout system supports a production Razorpay flow alongside an offline development mock gateway:
+
+```
+                          ┌──────────────────────────┐
+                          │     User Hits Checkout   │
+                          └─────────────┬────────────┘
+                                        │
+                         Select Payment Method?
+                                        │
+               ┌────────────────────────┼────────────────────────┐
+               ▼                        ▼                        ▼
+       [ Razorpay (Card/UPI) ]       [ Cash on Delivery ]     [ Dev Mock Card ]
+               │                        │                        │
+       1. POST /api/checkout            │                        │
+          action: "create"              │                        │
+          (Gets Razorpay orderId)       │                        │
+               │                        │                        │
+       2. Client opens Razorpay Modal   │                        │
+          (Customer pays)               │                        │
+               │                        │                        │
+       3. POST /api/checkout            │                        │
+          action: "verify"              │                        │
+          (HMAC SHA256 Verification)    │                        │
+               │                        │                        │
+               └────────────────────────┼────────────────────────┘
+                                        │
+                                        ▼
+                        ┌───────────────────────────────┐
+                        │ Create Draft Order in Shopify │
+                        │      (Shopify Admin API)      │
+                        └───────────────┬───────────────┘
+                                        │
+                                        ▼
+                        ┌───────────────────────────────┐
+                        │ Complete Draft Order to Real  │
+                        │     (draftOrderComplete)      │
+                        └───────────────┬───────────────┘
+                                        │
+                                        ▼
+                        ┌───────────────────────────────┐
+                        │   Return Order Confirmation   │
+                        │      (e.g., NMD-2047)         │
+                        └───────────────────────────────┘
+```
+
+### Mock Test Cards (Development Mode)
+When testing without Razorpay live keys:
+- **Card Number `1`**: Simulates successful payment.
+- **Card Number `2`**: Simulates a card decline.
+- **Card Number `3`**: Simulates a payment processing failure.
+
+---
+
+## 9. Rate Limiting & Security
+
+All API routes are guarded by a sliding-window token bucket algorithm implemented in `lib/rate-limit/tokenBucket.ts` and enforced via `proxy.ts`:
+
+- **Capacity**: 100 tokens per IP address.
+- **Refill Rate**: 20 tokens per second (1 token replenished every 50ms).
+- **Auto-Cleanup**: Periodically purges stale IP buckets after 1 hour of inactivity.
+- **Rate Limit Response**:
+  - HTTP Status: `429 Too Many Requests`
+  - Header `X-RateLimit-Limit`: `100`
+  - Header `X-RateLimit-Remaining`: Count of remaining tokens
+  - Header `Retry-After`: `1`
+
+---
+
+## 10. SEO, Schema & Social Graph
+
+Nomadica is fully optimized for search crawlers and social previews:
+
+1. **JSON-LD Structured Data**:
+   - `Organization`: Brand metadata, official logo, and social profile links.
+   - `WebSite`: Sitelinks Searchbox integration pointing to `/shop/search?q={search_term_string}`.
+   - `Product`: Live price, currency (`INR`), availability, brand attribution, and variant images.
+   - `CollectionPage`: ItemList metadata on collection pages.
+   - `BlogPosting`: Author, publication date, thumbnail, and headline on journal articles.
+   - `BreadcrumbList`: Multi-level breadcrumbs across products, collections, and articles.
+2. **Dynamic Canonical URLs**: Automatically generated via `lib/seo/canonical.ts` using `NEXT_PUBLIC_APP_URL` or Vercel production domains.
+3. **Dynamic Sitemap (`app/sitemap.ts`)**: Crawls all published Shopify products, collections, articles, and static pages, outputting fresh XML at `/sitemap.xml`.
+4. **Robots Configuration (`app/robots.ts`)**: Allows indexable store pages while explicitly disallowing private surfaces like `/cart`, `/checkout`, `/account`, and `/api`.
+
+---
+
+## 11. Environment Variables Configuration
+
+Copy `.env.example` to `.env.local` and configure your credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+### Environment Variables Reference
+
+| Variable | Required? | Example / Default | Description |
+|---|---|---|---|
+| `SHOPIFY_APP_URL` | **Yes** | `https://your-store.myshopify.com` | Primary Shopify store domain |
+| `NEXT_PUBLIC_SHOPIFY_STOREFRONT_ACCESS_TOKEN` | Optional | `atkn_f718a4b6...` | Public Storefront API token for catalog queries |
+| `NEXT_PUBLIC_SHOPIFY_API_VERSION` | Optional | `2024-01` | Shopify GraphQL API version |
+| `SHOPIFY_CLIENT_ID` | Dev Only | `7dc870f1...` | Shopify Custom App OAuth Client ID |
+| `SHOPIFY_CLIENT_SECRET` | Dev Only | `shpss_8589...` | Shopify Custom App OAuth Client Secret |
+| `SHOPIFY_ADMIN_ACCESS_TOKEN` | Optional | `shpat_...` | Admin token for Shopify draft order creation |
+| `SHOPIFY_ADMIN_SHOP` | Optional | `your-store.myshopify.com` | Merchant domain for Admin API requests |
+| `RAZORPAY_KEY_ID` | Optional | `rzp_test_...` | Razorpay public key ID |
+| `RAZORPAY_KEY_SECRET` | Optional | `your_secret...` | Razorpay private secret for signature verification |
+| `NEXT_PUBLIC_APP_URL` | Optional | `https://www.nomadica.com` | Production canonical base URL |
+| `NEXT_PUBLIC_GA_ID` | Optional | `G-XXXXXXXXXX` | Google Analytics 4 Measurement ID |
+| `NEXT_PUBLIC_GTM_ID` | Optional | `GTM-XXXXXXX` | Google Tag Manager Container ID |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional | `token` | Google Search Console verification token |
+
+> **Note**: If Shopify credentials are omitted, Nomadica automatically falls back to its built-in catalog in `utils/mockData.ts`, allowing full visual and functional testing out of the box.
+
+---
+
+## 12. Getting Started & How to Run
+
+### Prerequisites
+- **Node.js**: v20.x or higher recommended
+- **Package Manager**: `npm`, `pnpm`, or `yarn`
+
+### 1. Installation
+
+Clone the repository and install dependencies:
+
+```bash
+git clone https://github.com/nomadica786/nomadica.git
+cd nomadica
+npm install
+```
+
+### 2. Environment Setup
+
+Create `.env.local` from the provided template:
+
+```bash
+cp .env.example .env.local
+```
+
+### 3. Running Development Server
+
+Start the local Next.js development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser. The application supports fast hot-reloading and instant module replacement.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Production Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To test production optimizations, SSR bundles, and static page generation locally:
 
-## Learn More
+```bash
+npm run build
+npm run start
+```
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 13. Testing & Performance Benchmarks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Load & Rate-Limiting Testing (k6)
+The repository includes an automated k6 testing suite in `k6_testing.js` containing three execution scenarios:
 
-## Deploy on Vercel
+1. **Smoke Test**: Single virtual user (VU) validating general browse flows.
+2. **Ramping Load Test**: Up to 5 concurrent virtual users testing standard navigation without triggering limits.
+3. **Rate Limit Stress Test**: 15 concurrent virtual users bombarding endpoints to assert that `proxy.ts` correctly triggers HTTP `429 Too Many Requests` responses when token thresholds are exceeded.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+#### Running k6:
+```bash
+k6 run k6_testing.js
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## 14. Production Deployment & Post-SEO Checklist
+
+The application is deployed on **Vercel** with automatic preview deployments on git pushes.
+
+### Post-Deployment Checklist
+When connecting a custom domain, complete the following verification steps (see [POST_SEO.md](POST_SEO.md)):
+
+1. **Canonical URLs**: Set `NEXT_PUBLIC_APP_URL` in Vercel to your custom domain (e.g., `https://www.nomadica.com`).
+2. **Google Search Console**: Set `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` to your verification token and submit `https://www.nomadica.com/sitemap.xml`.
+3. **Robots Inspection**: Verify `https://www.nomadica.com/robots.txt` is accessible and properly disallows `/checkout`, `/account`, and `/cart`.
+4. **Schema Audit**: Validate product URLs on the [Schema Markup Validator](https://validator.schema.org/) to confirm `Product`, `BreadcrumbList`, and `Organization` schemas validate without warnings.
+5. **Analytics**: Verify live page views and ecommerce triggers via the Google Analytics DebugView.
+
+---
+
+## License & Credits
+
+Nomadica is a proprietary e-commerce storefront. All rights reserved.
+Built with ❤️ for modern wanderers and creators.
