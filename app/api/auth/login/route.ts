@@ -1,35 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/api/auth/login/route.ts
-import { ShopifyAuth } from '@/lib/shopify/auth';
 import { ShopifyStorefrontClient } from '@/lib/shopify/client';
 import { getEnvironment } from '@/utils/env';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-
-export async function GET() {
-  try {
-    const env = getEnvironment();
-    if (!env.isDev) {
-      return NextResponse.json(
-        { error: 'OAuth login only available in development' },
-        { status: 400 }
-      );
-    }
-
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const redirectUri = `${appUrl}/api/auth/callback`;
-    const scopes = ShopifyAuth.getRequiredScopes();
-    const authUrl = ShopifyAuth.getAuthorizationUrl(scopes, redirectUri);
-
-    return NextResponse.redirect(authUrl);
-  } catch (error) {
-    console.error('OAuth login redirect failed:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
-      { status: 500 }
-    );
-  }
-}
+import { devSamplesEnabled } from '@/lib/devMocks';
 
 export async function POST(request: Request) {
   try {
@@ -112,8 +87,14 @@ export async function POST(request: Request) {
           }
         });
       } catch (err: unknown) {
-        console.error('Shopify customer login failed, falling back to mock:', err);
+        console.error('[auth] Shopify customer login failed:', err instanceof Error ? err.message : err);
+        return NextResponse.json({ error: 'Sign-in service is unavailable. Please try again.' }, { status: 502 });
       }
+    }
+
+    // Sample sign-in exists only for local development without Shopify credentials.
+    if (!devSamplesEnabled()) {
+      return NextResponse.json({ error: 'Sign-in is not configured' }, { status: 503 });
     }
 
     // Mock Fallback Mode

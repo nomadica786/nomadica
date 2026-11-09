@@ -4,6 +4,7 @@ import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
 import { getEnvironment } from '@/utils/env';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,7 +12,6 @@ export async function POST(request: NextRequest) {
     const env = getEnvironment();
     const storefrontToken = process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_ACCESS_TOKEN;
 
-    console.log('[CART API] Creating cart with items:', JSON.stringify(lineItems, null, 2));
 
     if (env.shopUrl && storefrontToken) {
       try {
@@ -25,7 +25,6 @@ export async function POST(request: NextRequest) {
           },
         };
         
-        console.log('[CART API] Sending to Shopify Storefront API:', JSON.stringify(input, null, 2));
         const data = await client.request(STOREFRONT_QUERIES.CREATE_CART, input);
         
         if (data?.cartCreate?.userErrors && data.cartCreate.userErrors.length > 0) {
@@ -45,6 +44,11 @@ export async function POST(request: NextRequest) {
       }
     } else {
       console.warn('[CART API] Shopify config not available, using mock cart');
+    }
+
+    // Sample data is for local development only; production shows an error instead of fake items.
+    if (!isDevelopment) {
+      return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
     }
 
     // Mock cart creation fallback

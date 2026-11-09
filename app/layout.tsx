@@ -8,20 +8,22 @@ import { getOrganizationSchema } from "@/lib/schema/organization";
 import { getWebsiteSchema } from "@/lib/schema/website";
 import JsonLd from "@/components/seo/JsonLd";
 import GoogleAnalytics from "@/components/seo/GoogleAnalytics";
-import { Montserrat, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
+// Fonts are bundled with the app (app/fonts, SIL Open Font License) so builds
+// never depend on downloading from Google Fonts.
+const montserrat = localFont({
+  src: "./fonts/Montserrat-Variable.woff2",
   display: "swap",
   variable: "--font-body",
-  weight: ["300", "400", "500", "600", "700"],
+  weight: "300 700",
 });
 
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
+const playfairDisplay = localFont({
+  src: "./fonts/PlayfairDisplay-Variable.woff2",
   display: "swap",
   variable: "--font-heading",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
 });
 
 export const metadata: Metadata = {

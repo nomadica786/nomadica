@@ -4,6 +4,7 @@ import { getEnvironment } from '@/utils/env';
 import { MOCK_PRODUCTS } from '@/utils/mockData';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
@@ -185,6 +186,11 @@ export async function GET(request: Request) {
   }
 
   // Find products matching the wishlisted IDs
+  // Sample data is for local development only; production shows an error instead of fake items.
+  if (!isDevelopment) {
+    return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
+  }
+
   const wishlistProducts = MOCK_PRODUCTS.filter(p => productIds.includes(p.id));
 
   return NextResponse.json({

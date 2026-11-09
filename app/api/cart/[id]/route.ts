@@ -5,6 +5,17 @@ import { getEnvironment } from '@/utils/env';
 import { MOCK_PRODUCTS } from '@/utils/mockData';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
+import { cartPricing, loadServerCart, serverCartFromShopify, ServerCart } from '@/lib/checkout/serverCart';
+
+/** The server's price summary for the cart pages, or null for an empty cart. */
+function pricingOf(build: () => ServerCart) {
+  try {
+    return cartPricing(build());
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(
   request: Request,
@@ -23,8 +34,7 @@ export async function GET(
       const client = new ShopifyStorefrontClient(env.shopUrl, storefrontToken);
       const data = await client.request(STOREFRONT_QUERIES.GET_CART, { id });
       if (data?.cart) {
-        console.log(`[CART API] Successfully retrieved live cart from Shopify: ${id}`);
-        return NextResponse.json(data);
+        return NextResponse.json({ ...data, pricing: pricingOf(() => serverCartFromShopify(data.cart)) });
       } else {
         console.warn(`[CART API] Live Shopify cart ${id} returned null. Falling back to local...`);
       }
@@ -33,6 +43,11 @@ export async function GET(
     }
   } else if (isMockCart) {
     console.log(`[CART API] Mock cart detected, reading from local storage: ${id}`);
+  }
+
+  // Sample data is for local development only; production shows an error instead of fake items.
+  if (!isDevelopment) {
+    return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 
   // Fallback to local/mock cart
@@ -92,7 +107,13 @@ export async function GET(
   });
 
   console.log(`[CART API] Returning cart ${id} with subtotal: ${subtotal}`);
+  let pricing = null;
+  try {
+    pricing = cartPricing(await loadServerCart(id));
+  } catch {}
+
   return NextResponse.json({
+    pricing,
     cart: {
       id,
       checkoutUrl: `/checkout?cartId=${id}`,
@@ -125,7 +146,6 @@ export async function PUT(
     const isUpdateOrRemove = lines.length > 0 && lines[0].id !== undefined;
 
     console.log(`[CART API] Cart PUT - ID: ${id} | Mock: ${isMockCart} | UpdateOrRemove: ${isUpdateOrRemove}`);
-    console.log(`[CART API] Payload lines:`, JSON.stringify(lines, null, 2));
 
     if (!isMockCart && env.shopUrl && storefrontToken) {
       try {
@@ -173,7 +193,6 @@ export async function PUT(
             merchandiseId: line.merchandiseId,
             quantity: line.quantity
           }));
-          console.log(`[CART API] Sending to Shopify with cartLinesAdd:`, JSON.stringify(validLines, null, 2));
           const data = await client.request(STOREFRONT_QUERIES.UPDATE_CART, {
             cartId: id,
             lines: validLines,

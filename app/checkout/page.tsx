@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CreditCard, Truck, Shield, ChevronLeft, CheckCircle } from "lucide-react";
@@ -8,6 +8,12 @@ import { useAuth, getStoredAuth } from "@/utils/hooks/useAuth";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { MOCK_PRODUCTS } from "@/utils/mockData";
 import Script from "next/script";
+import {
+  RazorpayPaymentError,
+  cancelledPaymentMessage,
+  failedPaymentMessage,
+  unconfirmedPaymentMessage,
+} from "@/lib/checkout/paymentMessages";
 
 function CheckoutContent() {
   const router = useRouter();
@@ -17,6 +23,8 @@ function CheckoutContent() {
 
   const { isAuthenticated, user, loading: authLoading } = useAuth();
   const [cart, setCart] = useState<any>(null);
+  // Price summary worked out by the server; it is exactly what will be charged.
+  const [pricing, setPricing] = useState<any>(null);
   const [loadingCart, setLoadingCart] = useState(true);
   const [addresses, setAddresses] = useState<any[]>([]);
 
@@ -43,6 +51,12 @@ function CheckoutContent() {
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
   const [orderInfo, setOrderInfo] = useState<any>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // Bring payment errors into view; the customer may be scrolled down at the pay button.
+  useEffect(() => {
+    if (errorMessage) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [errorMessage]);
 
   // Detect active cart ID from query param or localStorage
   useEffect(() => {
@@ -110,6 +124,7 @@ function CheckoutContent() {
         
         const res = await api.cart.get(targetCartId);
         setCart(res.cart);
+        setPricing(res.pricing || null);
         
         const itemCount = res.cart?.lines?.edges?.length || 0;
         const subtotal = res.cart?.cost?.subtotalAmount?.amount || "0";
@@ -149,44 +164,12 @@ function CheckoutContent() {
     setErrorMessage("");
     setIsSubmitting(true);
 
-    console.log("========================================");
-    console.log("[CHECKOUT FLOW] STEP 3: Customer filled form");
-    console.log("========================================");
-    console.log(`  Email: ${email}`);
-    console.log(`  Name: ${firstName} ${lastName}`);
-    console.log(`  Address: ${address1}, ${city}`);
-    console.log(`  Items: ${cart.lines?.edges?.length}`);
-
     if (!cart || cart.lines?.edges?.length === 0) {
       setErrorMessage("Your shopping bag is empty");
       setIsSubmitting(false);
       return;
     }
 
-    const subtotal = parseFloat(cart.cost?.subtotalAmount?.amount || "0");
-    const shipping = subtotal > 2000 ? 0 : 99;
-    const totalPrice = subtotal + shipping;
-
-    // Construct line items list for order tracking / receipt
-    const lineItems = cart.lines.edges.map((edge: any) => {
-      const line = edge.node;
-      const liveImage = line.merchandise?.product?.images?.edges?.[0]?.node?.url || line.merchandise?.image;
-      const rawId = line.merchandise?.product?.id || "1";
-      const cleanId = String(rawId).split("/").pop() || "1";
-      const numericId = cleanId.replace(/[^0-9]/g, "");
-      const product = MOCK_PRODUCTS.find(p => p.id === numericId) || MOCK_PRODUCTS[0];
-
-      return {
-        title: line.merchandise?.product?.title || "Product",
-        quantity: line.quantity,
-        price: parseFloat(line.merchandise?.price?.amount || "0"),
-        image: liveImage || product?.image || "",
-        variantId: line.merchandise?.id
-      };
-    });
-
-    console.log("[CHECKOUT FLOW] STEP 4: Submitting to /api/checkout");
-    console.log(`  Total: ${totalPrice} INR (Subtotal: ${subtotal} + Shipping: ${shipping})`);
 
     // For Card / UPI, use Razorpay checkout
     if (paymentMethod === "card" || paymentMethod === "upi") {
@@ -194,8 +177,15 @@ function CheckoutContent() {
         console.log("[CHECKOUT FLOW] Step 4a: Creating Razorpay Order on Server...");
         const createResult = await api.checkout.process({
           action: "create",
-          totalPrice,
-          currency: "INR"
+          cartId: cart.id,
+          email,
+          firstName,
+          lastName,
+          address1,
+          address2,
+          city,
+          province,
+          zip
         });
 
         if (!createResult.success || !createResult.orderId) {
@@ -210,6 +200,8 @@ function CheckoutContent() {
           throw new Error("Razorpay SDK failed to load. Please verify your internet connection.");
         }
 
+        // The most recent failure, shown when the customer closes the window without paying.
+        let lastPaymentError: RazorpayPaymentError | null = null;
         const options = {
           key: keyId,
           amount: amount,
@@ -235,6 +227,7 @@ function CheckoutContent() {
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_signature: response.razorpay_signature,
+                cartId: cart.id,
                 email,
                 firstName,
                 lastName,
@@ -242,11 +235,7 @@ function CheckoutContent() {
                 address2,
                 city,
                 province,
-                zip,
-                lineItems,
-                totalPrice,
-                currency: "INR",
-                paymentMethod
+                zip
               });
 
               if (verifyResult.success) {
@@ -265,24 +254,34 @@ function CheckoutContent() {
                   router.replace("/account/orders");
                 }, 3000);
               } else {
-                setErrorMessage(verifyResult.error || "Payment verification failed.");
+                // Razorpay has taken the money; the webhook still creates the order.
+                console.error("Verification failed:", verifyResult.error);
+                setErrorMessage(unconfirmedPaymentMessage(response.razorpay_payment_id));
               }
             } catch (verifyErr: any) {
               console.error("Verification error:", verifyErr);
-              setErrorMessage(verifyErr.message || "An error occurred while finalizing your order.");
+              setErrorMessage(unconfirmedPaymentMessage(response.razorpay_payment_id));
             } finally {
               setIsSubmitting(false);
             }
           },
+          // Razorpay keeps its window open after a failure so the customer can retry there.
+          retry: { enabled: true, max_count: 3 },
           modal: {
             ondismiss: function () {
               setIsSubmitting(false);
-              setErrorMessage("Payment process cancelled.");
+              setErrorMessage(
+                lastPaymentError ? failedPaymentMessage(lastPaymentError) : cancelledPaymentMessage()
+              );
             }
           }
         };
 
         const rzp = new RazorpayConstructor(options);
+        rzp.on("payment.failed", function (response: { error?: RazorpayPaymentError }) {
+          lastPaymentError = response?.error ?? {};
+          console.warn("[CHECKOUT FLOW] Payment failed:", lastPaymentError.code, lastPaymentError.reason);
+        });
         rzp.open();
       } catch (err: any) {
         console.error("Razorpay initiation error:", err);
@@ -293,6 +292,8 @@ function CheckoutContent() {
       // Cash on Delivery flow
       try {
         const result = await api.checkout.process({
+          action: "cod",
+          cartId: cart.id,
           email,
           firstName,
           lastName,
@@ -300,11 +301,7 @@ function CheckoutContent() {
           address2,
           city,
           province,
-          zip,
-          lineItems,
-          totalPrice,
-          currency: "INR",
-          paymentMethod: "cod"
+          zip
         });
 
         if (result.success) {
@@ -326,7 +323,7 @@ function CheckoutContent() {
             router.replace("/account/orders");
           }, 3000);
         } else {
-          setErrorMessage(result.message || "Failed to process order.");
+          setErrorMessage(result.error || result.message || "Failed to process order.");
         }
       } catch (err: any) {
         setErrorMessage(err.message || "An unexpected error occurred during checkout.");
@@ -350,9 +347,11 @@ function CheckoutContent() {
     );
   }
 
-  const subtotal = parseFloat(cart.cost?.subtotalAmount?.amount || "0");
-  const shipping = subtotal > 2000 ? 0 : 99;
-  const total = subtotal + shipping;
+  const subtotal: number = pricing?.subtotal ?? parseFloat(cart.cost?.subtotalAmount?.amount || "0");
+  const discount: number = pricing?.discount ?? 0;
+  const discountCodes: string[] = pricing?.discountCodes ?? [];
+  const shipping: number = pricing?.shipping ?? 0;
+  const total: number = pricing?.total ?? subtotal + shipping;
 
   if (checkoutSuccess) {
     return (
@@ -419,7 +418,7 @@ function CheckoutContent() {
         <h1 style={{ fontFamily: "Playfair Display", fontSize: "2.25rem", fontWeight: 600, marginBottom: "2.5rem" }}>Checkout</h1>
 
         {errorMessage && (
-          <div style={{ backgroundColor: "rgba(180,60,60,0.1)", borderLeft: "4px solid rgb(180,60,60)", color: "rgb(180,60,60)", padding: "1rem", marginBottom: "2rem", fontFamily: "Montserrat" }}>
+          <div ref={errorRef} role="alert" style={{ backgroundColor: "rgba(180,60,60,0.1)", borderLeft: "4px solid rgb(180,60,60)", color: "rgb(180,60,60)", padding: "1rem", marginBottom: "2rem", fontFamily: "Montserrat" }}>
             {errorMessage}
           </div>
         )}
@@ -708,6 +707,12 @@ function CheckoutContent() {
                   <span>Subtotal</span>
                   <span>₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
+                {discount > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "#16A34A" }}>
+                    <span>Discount{discountCodes.length ? ` (${discountCodes.join(", ")})` : ""}</span>
+                    <span>-₹{discount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem", color: "rgba(30,30,30,0.6)" }}>
                   <span>Shipping</span>
                   <span>{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
@@ -724,7 +729,7 @@ function CheckoutContent() {
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "2rem", padding: "1rem 0 0", borderTop: "1px solid rgba(30,30,30,0.05)" }}>
                 <Shield size={16} style={{ color: "#4F6B5A" }} />
                 <span style={{ fontSize: "0.6875rem", color: "rgba(30,30,30,0.5)", lineHeight: 1.4 }}>
-                  Secure SSL 256-bit encrypted checkout connection. All mock transactions are processed safely.
+                  Secure SSL 256-bit encrypted checkout connection. Payments are processed securely by Razorpay.
                 </span>
               </div>
             </div>

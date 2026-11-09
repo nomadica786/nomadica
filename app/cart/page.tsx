@@ -8,15 +8,17 @@ import { api } from "@/components/api/api";
 import { PageLoader } from "@/components/ui/PageLoader";
 import Image from "next/image";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
+import type { CartPricing } from "@/lib/checkout/serverCart";
 
 export default function CartPage() {
   const router = useRouter();
   const [cart, setCart] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [couponCode, setCouponCode] = useState("");
-  const [couponDiscount, setCouponDiscount] = useState(0); // in percentage
-  const [couponApplied, setCouponApplied] = useState(false);
   const [couponError, setCouponError] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  // Price summary worked out by the server (subtotal, discount, shipping, total).
+  const [pricing, setPricing] = useState<CartPricing | null>(null);
 
   const fetchCart = async () => {
     const cartId = typeof window !== "undefined" ? localStorage.getItem("nomadica_cart_id") : null;
@@ -28,6 +30,7 @@ export default function CartPage() {
     try {
       const res = await api.cart.get(cartId);
       setCart(res.cart);
+      setPricing(res.pricing || null);
     } catch (err) {
       console.error("Failed to fetch cart:", err);
     } finally {
@@ -67,27 +70,40 @@ export default function CartPage() {
     }
   };
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError("");
-    const code = couponCode.trim().toUpperCase();
-    if (code === "WELCOME10") {
-      setCouponDiscount(10);
-      setCouponApplied(true);
-    } else if (code === "EXPLORE20") {
-      setCouponDiscount(20);
-      setCouponApplied(true);
-    } else if (code === "") {
+    const code = couponCode.trim();
+    const cartId = localStorage.getItem("nomadica_cart_id");
+    if (!code) {
       setCouponError("Please enter a coupon code");
-    } else {
-      setCouponError("Invalid coupon code");
+      return;
+    }
+    if (!cartId) return;
+    setCouponBusy(true);
+    try {
+      const res = await api.cart.applyDiscount(cartId, code);
+      if (res.pricing) setPricing(res.pricing);
+      if (!res.applied) setCouponError(res.error || "Invalid coupon code");
+    } catch {
+      setCouponError("Could not apply the code. Please try again.");
+    } finally {
+      setCouponBusy(false);
     }
   };
 
-  const handleRemoveCoupon = () => {
+  const handleRemoveCoupon = async () => {
+    const cartId = localStorage.getItem("nomadica_cart_id");
     setCouponCode("");
-    setCouponDiscount(0);
-    setCouponApplied(false);
+    setCouponError("");
+    if (!cartId) return;
+    setCouponBusy(true);
+    try {
+      const res = await api.cart.removeDiscount(cartId);
+      if (res.pricing) setPricing(res.pricing);
+    } finally {
+      setCouponBusy(false);
+    }
   };
 
   // Helper to determine original compare prices
@@ -122,9 +138,14 @@ export default function CartPage() {
   });
 
   const totalSavings = subtotalMRP - currentSubtotal;
-  const couponSavings = Math.round((currentSubtotal * couponDiscount) / 100);
+  // Discount, shipping and total come from the server, so they match what checkout charges.
+  const couponSavings: number = pricing?.discount ?? 0;
+  const appliedCodes: string[] = pricing?.discountCodes ?? [];
+  const couponApplied = appliedCodes.length > 0;
+  const shippingFee: number = pricing?.shipping ?? 0;
+  const freeShippingThreshold: number = pricing?.freeShippingThreshold ?? 2000;
   const finalSavings = totalSavings + couponSavings;
-  const totalAmount = currentSubtotal - couponSavings;
+  const totalAmount: number = pricing?.total ?? currentSubtotal;
 
   return (
     <div style={{ paddingTop: "0px", backgroundColor: "#F5F5F0", minHeight: "100vh" }}>
@@ -413,7 +434,7 @@ export default function CartPage() {
                     placeholder="Enter coupon code"
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
-                    disabled={couponApplied}
+                    disabled={couponApplied || couponBusy}
                     style={{
                       flex: 1,
                       padding: "0.65rem 1rem",
@@ -449,6 +470,7 @@ export default function CartPage() {
                   ) : (
                     <button
                       type="submit"
+                      disabled={couponBusy}
                       style={{
                         backgroundColor: "#FFFFFF",
                         color: "#1E1E1E",
@@ -475,7 +497,7 @@ export default function CartPage() {
                 )}
                 {couponApplied && (
                   <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", color: "#16A34A", marginTop: "-1.25rem", marginBottom: "1rem", fontWeight: 500 }}>
-                    Coupon applied! {couponDiscount}% savings on subtotal.
+                    Code {appliedCodes.join(", ")} applied: you save ₹{couponSavings.toLocaleString("en-IN")}.
                   </p>
                 )}
 
@@ -505,11 +527,11 @@ export default function CartPage() {
                         Shipping
                       </span>
                       <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.7rem", color: "rgba(30,30,30,0.4)", display: "block", marginTop: "0.15rem" }}>
-                        Free Shipping on all orders
+                        Free shipping on orders over ₹{freeShippingThreshold.toLocaleString("en-IN")}
                       </span>
                     </div>
-                    <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem", fontWeight: 600, color: "#16A34A" }}>
-                      Free
+                    <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem", fontWeight: 600, color: shippingFee === 0 ? "#16A34A" : "#1E1E1E" }}>
+                      {shippingFee === 0 ? "Free" : `₹${shippingFee.toLocaleString("en-IN")}`}
                     </span>
                   </div>
                 </div>

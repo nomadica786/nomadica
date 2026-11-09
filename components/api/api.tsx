@@ -117,17 +117,9 @@ export const api = {
   },
 
   /**
-   * AUTH - OAuth flow
-   * Development environment only
+   * AUTH - customer session
    */
   auth: {
-    /**
-     * Redirect to Shopify OAuth login
-     */
-    login: async () => {
-      window.location.href = `${API_BASE_URL}/api/auth/login`;
-    },
-
     /**
      * Logout and clear session
      */
@@ -329,6 +321,26 @@ export const api = {
     },
 
     /**
+     * Apply a discount code (Shopify validates it). Returns { applied, pricing, error? }.
+     */
+    applyDiscount: async (cartId: string, code: string) => {
+      const response = await fetch(`${API_BASE_URL}/api/cart/${encodeURIComponent(cartId)}/discount`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      return response.json();
+    },
+
+    /**
+     * Remove all discount codes from the cart.
+     */
+    removeDiscount: async (cartId: string) => {
+      const response = await fetch(`${API_BASE_URL}/api/cart/${encodeURIComponent(cartId)}/discount`, { method: 'DELETE' });
+      return response.json();
+    },
+
+    /**
      * Update cart (add/remove items)
      */
     update: async (cartId: string, updates: unknown) => {
@@ -356,8 +368,9 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(checkoutData),
       });
-      if (!response.ok) throw new Error('Checkout failed');
-      return response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.error || 'Checkout failed');
+      return data;
     },
   },
 

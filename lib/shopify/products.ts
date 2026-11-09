@@ -1,6 +1,7 @@
 import { getStorefrontClient } from './journal';
 import { STOREFRONT_QUERIES } from './queries';
 import { MOCK_PRODUCTS, formatProductGraphQL } from '@/utils/mockData';
+import { isDevelopment } from '@/lib/devMocks';
 
 /**
  * Fetches a product by its URL handle from Shopify Storefront (with mock fallback)
@@ -16,7 +17,8 @@ export async function getProductByHandle(handle: string) {
     console.error(`Failed to fetch live product handle ${handle}:`, error);
   }
 
-  // Fallback to mock product
+  // Sample products are for local development only.
+  if (!isDevelopment) return null;
   const mockProduct = MOCK_PRODUCTS.find(p => p.handle === handle);
   if (mockProduct) {
     return formatProductGraphQL(mockProduct);

@@ -3,6 +3,7 @@ import { ShopifyStorefrontClient } from '@/lib/shopify/client';
 import { getEnvironment } from '@/utils/env';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { devSamplesEnabled } from '@/lib/devMocks';
 
 export async function POST(request: Request) {
   try {
@@ -113,9 +114,15 @@ export async function POST(request: Request) {
             phone: phone || ''
           }
         });
-      } catch (err: any) {
-        console.error('Shopify customer registration failed, falling back to mock:', err);
+      } catch (err: unknown) {
+        console.error('[auth] Shopify customer registration failed:', err instanceof Error ? err.message : err);
+        return NextResponse.json({ error: 'Sign-in service is unavailable. Please try again.' }, { status: 502 });
       }
+    }
+
+    // Sample sign-in exists only for local development without Shopify credentials.
+    if (!devSamplesEnabled()) {
+      return NextResponse.json({ error: 'Sign-in is not configured' }, { status: 503 });
     }
 
     // Mock Fallback Mode

@@ -1,10 +1,9 @@
 // app/api/orders/track/route.ts
-import { ShopifyAdminClient } from '@/lib/shopify/client';
-import { getEnvironment } from '@/utils/env';
+import { getAdminClient } from '@/lib/shopify/admin';
+import { isDevelopment } from '@/lib/devMocks';
 import { MOCK_ORDERS } from '@/utils/mockData';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
-import { getShopifySession } from '@/utils/shopifySession';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,17 +16,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const env = getEnvironment();
-    const cookieStore = await cookies();
-    const session = getShopifySession();
-    const accessToken = session?.accessToken || cookieStore.get('shopify_access_token')?.value;
-    const shop = session?.shop || cookieStore.get('shopify_shop')?.value;
+    if (typeof orderNumber !== 'string' || typeof email !== 'string') {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    }
 
-    if (env.shopUrl && accessToken && shop) {
+    const cookieStore = await cookies();
+    const client = getAdminClient();
+
+    if (client) {
       try {
-        const client = new ShopifyAdminClient(shop, accessToken);
         // Clean order number for Shopify query
-        const cleanNumber = orderNumber.replace('NMD-', '').trim();
+        // Only digits reach the search query, so input can't change the search.
+        const cleanNumber = orderNumber.replace(/[^0-9]/g, '');
+        if (!cleanNumber) {
+          return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+        }
         const query = `
           query GetOrderByNumber($query: String!) {
             orders(first: 1, query: $query) {
@@ -88,7 +91,7 @@ export async function POST(request: NextRequest) {
         const data = await client.request(query, { query: `name:${cleanNumber}` });
         const orderNode = data?.orders?.edges?.[0]?.node;
 
-        if (orderNode && orderNode.email.toLowerCase() === email.toLowerCase()) {
+        if (orderNode?.email && orderNode.email.toLowerCase() === email.trim().toLowerCase()) {
           const mappedOrder = {
             id: orderNode.id,
             orderNumber: orderNode.name,
@@ -129,9 +132,16 @@ export async function POST(request: NextRequest) {
           };
           return NextResponse.json({ order: mappedOrder });
         }
+        return NextResponse.json({ error: 'Order not found' }, { status: 404 });
       } catch (err) {
-        console.error('Failed to track live order, falling back to mock:', err);
+        console.error('[track] order lookup failed:', err instanceof Error ? err.message : err);
+        return NextResponse.json({ error: 'Could not look up order' }, { status: 502 });
       }
+    }
+
+    // Sample data below is for local development only.
+    if (!isDevelopment) {
+      return NextResponse.json({ error: 'Order tracking is not configured' }, { status: 503 });
     }
 
     // 1. Try to find order in custom mock orders cookie first!

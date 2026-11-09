@@ -119,7 +119,8 @@ export const STOREFRONT_QUERIES = {
 
   GET_PRODUCT_BY_HANDLE: `
     query GetProductByHandle($handle: String!) {
-      productByHandle(handle: $handle) {
+      # Aliased so callers keep reading data.productByHandle (productByHandle is deprecated).
+      productByHandle: product(handle: $handle) {
         id
         title
         description
@@ -313,7 +314,8 @@ export const STOREFRONT_QUERIES = {
 
   GET_COLLECTION_BY_HANDLE: `
     query GetCollectionByHandle($handle: String!, $first: Int!) {
-      collectionByHandle(handle: $handle) {
+      # Aliased so callers keep reading data.collectionByHandle (collectionByHandle is deprecated).
+      collectionByHandle: collection(handle: $handle) {
         id
         title
         description
@@ -471,6 +473,10 @@ export const STOREFRONT_QUERIES = {
       cart(id: $id) {
         id
         checkoutUrl
+        discountCodes {
+          code
+          applicable
+        }
         lines(first: 100) {
           edges {
             node {
@@ -509,14 +515,24 @@ export const STOREFRONT_QUERIES = {
             amount
             currencyCode
           }
-          totalTaxAmount {
-            amount
-            currencyCode
+        }
+      }
+    }
+  `,
+
+  UPDATE_CART_DISCOUNT_CODES: `
+    mutation UpdateCartDiscountCodes($cartId: ID!, $discountCodes: [String!]!) {
+      cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
+        cart {
+          id
+          discountCodes {
+            code
+            applicable
           }
-          totalDutyAmount {
-            amount
-            currencyCode
-          }
+        }
+        userErrors {
+          field
+          message
         }
       }
     }
@@ -677,181 +693,5 @@ export const STOREFRONT_QUERIES = {
   `,
 };
 
-// ============ ADMIN API QUERIES ============
-
-export const ADMIN_QUERIES = {
-  // Orders
-  GET_ORDERS: `
-    query GetOrders($first: Int!, $after: String) {
-      orders(first: $first, after: $after, reverse: true) {
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        edges {
-          node {
-            id
-            name
-            createdAt
-            email
-            customer {
-              id
-              email
-              firstName
-              lastName
-            }
-            totalPriceSet {
-              shopMoney {
-                amount
-                currencyCode
-              }
-            }
-            totalTaxSet {
-              shopMoney {
-                amount
-                currencyCode
-              }
-            }
-            displayFinancialStatus
-            displayFulfillmentStatus
-            lineItems(first: 10) {
-              edges {
-                node {
-                  id
-                  title
-                  quantity
-                  variant {
-                    id
-                    title
-                    price
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  `,
-
-  GET_ORDER_BY_NUMBER: `
-    query GetOrderByNumber($query: String!) {
-      orders(first: 1, query: $query) {
-        edges {
-          node {
-            id
-            name
-            createdAt
-            email
-            totalPriceSet {
-              shopMoney {
-                amount
-                currencyCode
-              }
-            }
-            displayFulfillmentStatus
-            lineItems(first: 100) {
-              edges {
-                node {
-                  id
-                  title
-                  quantity
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  `,
-
-  // Customers
-  GET_CUSTOMER: `
-    query GetCustomer($id: ID!) {
-      customer(id: $id) {
-        id
-        email
-        firstName
-        lastName
-        phone
-        addresses(first: 10) {
-          edges {
-            node {
-              id
-              address1
-              address2
-              city
-              province
-              country
-              zip
-            }
-          }
-        }
-      }
-    }
-  `,
-
-  GET_CURRENT_USER: `
-    query GetCurrentUser {
-      appInstallation {
-        id
-      }
-    }
-  `,
-
-  // Shop Info
-  GET_SHOP_INFO: `
-    query GetShopInfo {
-      shop {
-        name
-        email
-        url
-        primaryDomain {
-          url
-        }
-      }
-    }
-  `,
-};
-
-// ============ ADMIN API MUTATIONS ============
-
-export const ADMIN_MUTATIONS = {
-  UPDATE_CUSTOMER: `
-    mutation UpdateCustomer($input: CustomerInput!) {
-      customerUpdate(input: $input) {
-        customer {
-          id
-          email
-          firstName
-          lastName
-          phone
-        }
-        userErrors {
-          field
-          message
-        }
-      }
-    }
-  `,
-
-  CREATE_CUSTOMER_ADDRESS: `
-    mutation CreateCustomerAddress($customerId: ID!, $address: MailingAddressInput!) {
-      customerAddressCreate(customerId: $customerId, address: $address) {
-        customerAddress {
-          id
-          address1
-          address2
-          city
-          province
-          country
-          zip
-        }
-        userErrors {
-          field
-          message
-        }
-      }
-    }
-  `,
-};
+// Admin API queries live next to the server code that uses them
+// (lib/checkout/orders.ts, app/api/orders/track/route.ts), using lib/shopify/admin.ts.

@@ -4,6 +4,7 @@ import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
 import { getEnvironment } from '@/utils/env';
 import { MOCK_COLLECTIONS, formatCollectionGraphQL } from '@/utils/mockData';
 import { NextResponse, NextRequest } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
 
 export async function GET(
   request: NextRequest,
@@ -20,11 +21,15 @@ export async function GET(
     if (env.shopUrl && storefrontToken) {
       const client = new ShopifyStorefrontClient(env.shopUrl, storefrontToken);
       const data = await client.request(STOREFRONT_QUERIES.GET_COLLECTION_BY_HANDLE, { handle, first });
-      console.log('Shopify Response:', JSON.stringify(data))
       return NextResponse.json(data);
     }
   } catch (error) {
     console.error(`Failed to fetch live collection handle ${handle}, falling back to mock:`, error);
+  }
+
+  // Sample data is for local development only; production shows an error instead of fake items.
+  if (!isDevelopment) {
+    return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 
   // Fallback to mock collection products

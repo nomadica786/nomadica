@@ -4,6 +4,7 @@ import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
 import { getEnvironment } from '@/utils/env';
 import { MOCK_PRODUCTS, formatProductGraphQL } from '@/utils/mockData';
 import { NextResponse, NextRequest } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,11 @@ export async function GET(request: NextRequest) {
     }
   } catch (error) {
     console.error('Failed to fetch live products, falling back to mock:', error);
+  }
+
+  // Sample data is for local development only; production shows an error instead of fake items.
+  if (!isDevelopment) {
+    return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 
   // Fallback to mock data formatted in GraphQL structure

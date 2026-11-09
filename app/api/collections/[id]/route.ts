@@ -3,6 +3,7 @@ import { ShopifyStorefrontClient } from '@/lib/shopify/client';
 import { getEnvironment } from '@/utils/env';
 import { MOCK_COLLECTIONS } from '@/utils/mockData';
 import { NextResponse } from 'next/server';
+import { isDevelopment } from '@/lib/devMocks';
 
 export async function GET(
   request: Request,
@@ -34,6 +35,11 @@ export async function GET(
     }
   } catch (error) {
     console.error(`Failed to fetch live collection ${id}, falling back to mock:`, error);
+  }
+
+  // Sample data is for local development only; production shows an error instead of fake items.
+  if (!isDevelopment) {
+    return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 
   // Fallback to mock collection details
