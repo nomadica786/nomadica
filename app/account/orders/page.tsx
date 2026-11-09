@@ -9,6 +9,7 @@ import { api } from "@/components/api/api";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { MOCK_PRODUCTS } from "@/utils/mockData";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
+import { CancelOrderDialog, CancelDialogOrder } from "@/components/orders/CancelOrderDialog";
 
 function OrdersContent() {
   const router = useRouter();
@@ -23,6 +24,22 @@ function OrdersContent() {
   const [sortBy, setSortBy] = useState("NEWEST");
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
+
+  // Cancelling an order
+  const [cancelTarget, setCancelTarget] = useState<CancelDialogOrder | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const handleCancelOrder = async (reason: string, note: string) => {
+    if (!cancelTarget) return;
+    const result = await api.orders.cancel(cancelTarget.id, reason, note);
+    const cancelledDate = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+    setOrders((prev) =>
+      prev.map((o) => (o.id === cancelTarget.id ? { ...o, status: "CANCELLED", canCancel: false, cancelledDate } : o))
+    );
+    setNotice(result.message || `Order ${cancelTarget.orderNumber} has been cancelled.`);
+    setCancelTarget(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // Auth protection redirect
   useEffect(() => {
@@ -102,6 +119,9 @@ function OrdersContent() {
             if (status === "DELIVERED" || status === "FULFILLED") status = "DELIVERED";
             if (status === "IN TRANSIT" || status === "UNFULFILLED") status = "SHIPPED";
             if (status === "CANCELLED" || status === "CANCELED") status = "CANCELLED";
+            // Not packed or shipped yet: the customer can still cancel it.
+            if (node.canCancel) status = "PLACED";
+            if (node.cancelledAt) status = "CANCELLED";
 
             return {
               id: node.id,
@@ -110,6 +130,11 @@ function OrdersContent() {
               rawDate: new Date(node.createdAt),
               status: status,
               total: parseFloat(node.totalPrice?.amount || node.totalPrice || "0"),
+              canCancel: !!node.canCancel && !node.cancelledAt,
+              isPrepaid: node.isPrepaid !== false,
+              cancelledDate: node.cancelledAt
+                ? new Date(node.cancelledAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+                : null,
               lineItems
             };
           });
@@ -168,6 +193,8 @@ function OrdersContent() {
       case "DELIVERED":
       case "DELIVERED ":
         return { color: "#16A34A", backgroundColor: "#F0FDF4" };
+      case "PLACED":
+        return { color: "#B45309", backgroundColor: "#FFFBEB" };
       case "SHIPPED":
         return { color: "#2563EB", backgroundColor: "#EFF6FF" };
       case "RETURNED":
@@ -184,6 +211,8 @@ function OrdersContent() {
     switch (status) {
       case "DELIVERED":
         return `Delivered on ${date}`;
+      case "PLACED":
+        return "Order placed. We're preparing it for dispatch.";
       case "SHIPPED":
         return `Arriving soon (Estimated 5-7 business days)`;
       case "RETURNED":
@@ -324,7 +353,7 @@ function OrdersContent() {
                   padding: "0.5rem"
                 }}
               >
-                {["ALL", "SHIPPED", "DELIVERED", "RETURNED", "CANCELLED"].map((status) => (
+                {["ALL", "PLACED", "SHIPPED", "DELIVERED", "RETURNED", "CANCELLED"].map((status) => (
                   <button
                     key={status}
                     onClick={() => {
@@ -432,6 +461,36 @@ function OrdersContent() {
         </div>
 
         {/* Order Cards Container */}
+        {notice && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: "1rem",
+              backgroundColor: "#F0FDF4",
+              borderLeft: "4px solid #16A34A",
+              color: "#166534",
+              padding: "1rem 1.25rem",
+              marginBottom: "1.5rem",
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: "0.85rem",
+              lineHeight: 1.6,
+            }}
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice("")}
+              aria-label="Dismiss"
+              style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", fontSize: "1rem", lineHeight: 1 }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {loadingData ? (
           <div style={{ padding: "4rem 0" }}><PageLoader /></div>
         ) : filteredOrders.length === 0 ? (
@@ -573,11 +632,11 @@ function OrdersContent() {
                             fontFamily: "'Montserrat', sans-serif", 
                             fontSize: "0.8rem", 
                             fontWeight: 500,
-                            color: order.status === "DELIVERED" ? "#16A34A" : order.status === "CANCELLED" ? "#DC2626" : "#2563EB",
+                            color: order.status === "DELIVERED" ? "#16A34A" : order.status === "CANCELLED" ? "#DC2626" : order.status === "PLACED" ? "#B45309" : "#2563EB",
                             margin: 0
                           }}
                         >
-                          {getStatusDetailText(order.status, order.date)}
+                          {getStatusDetailText(order.status, order.status === "CANCELLED" ? order.cancelledDate || order.date : order.date)}
                         </p>
                       </div>
 
@@ -670,9 +729,52 @@ function OrdersContent() {
                   ))}
                 </div>
 
+                {/* Cancel order: only before the order is packed or shipped */}
+                {order.canCancel && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "1rem",
+                      flexWrap: "wrap",
+                      padding: "1rem 1.5rem",
+                      borderTop: "1px solid rgba(0,0,0,0.05)",
+                    }}
+                  >
+                    <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", color: "rgba(30,30,30,0.55)" }}>
+                      Changed your mind? You can cancel until the order is packed.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCancelTarget({ id: order.id, orderNumber: order.orderNumber, total: order.total, isPrepaid: order.isPrepaid })
+                      }
+                      style={{
+                        backgroundColor: "#FFFFFF",
+                        color: "#B91C1C",
+                        border: "1px solid rgba(185,28,28,0.4)",
+                        borderRadius: "4px",
+                        padding: "0.55rem 1.1rem",
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                        letterSpacing: "0.05em",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel order
+                    </button>
+                  </div>
+                )}
+
               </div>
             ))}
           </div>
+        )}
+
+        {cancelTarget && (
+          <CancelOrderDialog order={cancelTarget} onClose={() => setCancelTarget(null)} onConfirm={handleCancelOrder} />
         )}
 
       </div>

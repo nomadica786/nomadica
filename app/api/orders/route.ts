@@ -15,11 +15,15 @@ export async function GET() {
 
   // Local development without Shopify: sample orders plus any test orders placed in this browser.
   if (devSamplesEnabled()) {
-    let devOrders: any[] = [];
+    let devOrders: Array<{ node: Record<string, unknown> }> = [];
     try {
       devOrders = JSON.parse(cookieStore.get('mock_orders')?.value || '[]');
     } catch {}
-    return NextResponse.json({ orders: { edges: [...devOrders, ...mockOrderEdges()] } });
+    // Test orders placed in this browser haven't shipped, so they can be cancelled.
+    const placed = devOrders.map(({ node }) => ({
+      node: { ...node, canCancel: !node.cancelledAt, isPrepaid: node.status !== 'Pending COD' },
+    }));
+    return NextResponse.json({ orders: { edges: [...placed, ...mockOrderEdges()] } });
   }
 
   try {

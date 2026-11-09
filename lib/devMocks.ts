@@ -25,6 +25,8 @@ export function mockOrderEdges() {
       email: order.email,
       totalPrice: { amount: String(order.total), currencyCode: 'INR' },
       status: order.status,
+      canCancel: false,
+      isPrepaid: true,
       lineItems: {
         edges: order.lineItems.map((item) => ({
           node: {

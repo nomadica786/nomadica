@@ -1,5 +1,6 @@
 // lib/shopify/customerOrders.ts
 import { ShopifyStorefrontClient } from '@/lib/shopify/client';
+import { canCustomerCancel } from '@/lib/orders/cancellation';
 
 interface Money {
   amount?: string;
@@ -11,6 +12,7 @@ interface StorefrontOrder {
   id: string;
   orderNumber: number;
   processedAt: string;
+  canceledAt?: string | null;
   financialStatus?: string;
   fulfillmentStatus?: string;
   totalPrice?: Money;
@@ -35,6 +37,12 @@ export interface CustomerOrderEdge {
     totalPrice: { amount: string; currencyCode: string };
     financialStatus?: string;
     fulfillmentStatus?: string;
+    /** Set once the order is cancelled. */
+    cancelledAt?: string | null;
+    /** Whether the customer can still cancel it themselves (nothing packed or shipped). */
+    canCancel: boolean;
+    /** Paid online, so cancelling refunds the payment. */
+    isPrepaid: boolean;
     lineItems: {
       edges: Array<{
         node: {
@@ -72,6 +80,7 @@ export async function fetchCustomerOrders(customerAccessToken: string): Promise<
               id
               orderNumber
               processedAt
+              canceledAt
               financialStatus
               fulfillmentStatus
               totalPrice { amount currencyCode }
@@ -114,6 +123,9 @@ export async function fetchCustomerOrders(customerAccessToken: string): Promise<
         },
         financialStatus: node.financialStatus,
         fulfillmentStatus: node.fulfillmentStatus,
+        cancelledAt: node.canceledAt ?? null,
+        canCancel: canCustomerCancel({ cancelledAt: node.canceledAt, fulfillmentStatus: node.fulfillmentStatus }),
+        isPrepaid: ['PAID', 'PARTIALLY_PAID', 'PARTIALLY_REFUNDED'].includes(String(node.financialStatus)),
         lineItems: {
           edges: (node.lineItems?.edges || []).map((itemEdge) => {
             const item = itemEdge.node;
