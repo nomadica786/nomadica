@@ -1,4 +1,3 @@
-"use client";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -8,20 +7,37 @@ export function JourneyBanner() {
       style={{
         position: "relative",
         width: "100%",
-        height: "500px",
+        minHeight: "420px",
+        height: "clamp(420px, 40vw, 500px)",
         overflow: "hidden",
       }}
     >
+      <style>{`
+        .journey-cta { background-color: #6B4E37; transition: background-color 0.3s ease, transform 0.2s ease; }
+        .journey-cta:hover { background-color: #553D2B; transform: translateY(-2px); }
+        .journey-cta:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) { .journey-cta, .journey-cta:hover { transition: none; transform: none; } }
+      `}</style>
       <Image
         src="/paddy-img.jpg"
-        alt="Start Your Journey"
+        alt=""
         fill
         sizes="100vw"
         style={{
           objectFit: "cover",
           objectPosition: "center 100%",
         }}
-        priority
+      />
+
+      {/* Dark overlay so the white text stays readable over the photo */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 1,
+          background: "linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.5))",
+        }}
       />
 
       {/* Center Content */}
@@ -47,7 +63,7 @@ export function JourneyBanner() {
             marginBottom: "1rem",
             lineHeight: 1.2,
             letterSpacing: "-0.01em",
-            textShadow: "0 2px 4px rgba(0,0,0,0.15)",
+            textShadow: "0 2px 6px rgba(0,0,0,0.35)",
           }}
         >
           Start Your Journey
@@ -59,40 +75,33 @@ export function JourneyBanner() {
             fontSize: "clamp(1rem, 2vw, 1.2rem)",
             fontWeight: 400,
             marginBottom: "2rem",
-            opacity: 0.95,
-            textShadow: "0 1px 2px rgba(0,0,0,0.15)",
+            textShadow: "0 1px 4px rgba(0,0,0,0.35)",
           }}
         >
-          Join thousands of travelers wearing their stories
+          Travel-inspired apparel for every journey
         </p>
 
-        <Link href="/shop" style={{ textDecoration: "none" }}>
-          <button
-            style={{
-              backgroundColor: "#C4B5A0",
-              color: "#FFFFFF",
-              border: "none",
-              borderRadius: "4px",
-              padding: "0.5rem 8rem",
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-              letterSpacing: "0.1em",
-              cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
-              transition: "background-color 0.3s ease, transform 0.2s ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "#6B4E37";
-              e.currentTarget.style.transform = "translateY(-2px)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "#C4B5A0";
-              e.currentTarget.style.transform = "translateY(0)";
-            }}
-          >
-            SHOP THE COLLECTION
-          </button>
+        <Link
+          href="/shop"
+          className="journey-cta"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: "48px",
+            color: "#FFFFFF",
+            textDecoration: "none",
+            borderRadius: "4px",
+            padding: "0.875rem 2.5rem",
+            maxWidth: "100%",
+            fontFamily: "'Montserrat', sans-serif",
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            letterSpacing: "0.1em",
+            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.25)",
+          }}
+        >
+          SHOP THE COLLECTION
         </Link>
       </div>
     </section>

@@ -3,25 +3,32 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
+import { SectionError } from "@/components/home/SectionError";
 
-const getCategoryLabel = (tags: string[]) => {
-  if (!tags || tags.length === 0) return "Travel Tips";
-  const tagList = tags.map(t => t.toLowerCase());
-  if (tagList.includes("guides") || tagList.includes("guide")) return "Destination Guides";
-  if (tagList.includes("adventure") || tagList.includes("hiking") || tagList.includes("stories")) return "Adventure Stories";
-  if (tagList.includes("perspectives") || tagList.includes("tips") || tagList.includes("ideas")) return "Travel Tips";
-  if (tagList.includes("destinations") || tagList.includes("japan") || tagList.includes("italy") || tagList.includes("switzerland") || tagList.includes("usa")) return "Destination Guides";
-  return "Travel Tips";
+/**
+ * Badge text from the article's own first tag in Shopify (no guessing). Articles
+ * without tags show no badge.
+ */
+const getCategoryLabel = (tags?: string[]): string | null => {
+  const tag = tags?.find((t) => t && t.trim());
+  if (!tag) return null;
+  return tag.trim().replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 interface JournalSectionProps {
   journalArticles: any[];
   loading: boolean;
+  error?: boolean;
+  onRetry?: () => void;
 }
 
-export function JournalSection({ journalArticles, loading }: JournalSectionProps) {
+export function JournalSection({ journalArticles, loading, error, onRetry }: JournalSectionProps) {
+  const isLoading = loading && journalArticles.length === 0;
+  const isError = !loading && journalArticles.length === 0 && !!error;
+  if (!isLoading && !isError && journalArticles.length === 0) return null;
+
   return (
-    <section style={{ backgroundColor: "var(--sand)", padding: "6rem 1.5rem", borderBottom: "1px solid rgba(30,30,30,0.05)" }}>
+    <section aria-labelledby="home-journal-title" style={{ backgroundColor: "var(--sand)", padding: "6rem 1.5rem", borderBottom: "1px solid rgba(30,30,30,0.05)" }}>
       <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
         <div
           style={{
@@ -34,67 +41,76 @@ export function JournalSection({ journalArticles, loading }: JournalSectionProps
           }}
         >
           <div>
-            <h2 style={{ fontFamily: "'Playfair Display', sans-serif", fontSize: "clamp(2rem, 3.5vw, 2.5rem)", fontWeight: 600, color: "#1E1E1E", letterSpacing: "-0.01em" }}>
+            <h2 id="home-journal-title" style={{ fontFamily: "'Playfair Display', sans-serif", fontSize: "clamp(2rem, 3.5vw, 2.5rem)", fontWeight: 600, color: "#1E1E1E", letterSpacing: "-0.01em" }}>
               Travel Articles & Inspiration
             </h2>
           </div>
-          <Link href="/journal" style={{ textDecoration: "none" }}>
-            <button
-              style={{
-                backgroundColor: "#c4a77d",
-                color: "#FFFFFF",
-                border: "none",
-                borderRadius: "4px",
-                padding: "0.65rem 1.25rem",
-                fontFamily: "'Montserrat', sans-serif",
-                fontSize: "0.75rem",
-                fontWeight: 600,
-                letterSpacing: "0.08em",
-                cursor: "pointer",
-                transition: "background-color 0.3s ease, opacity 0.3s ease",
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#b0936b"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#c4a77d"; }}
-            >
-              VIEW ALL
-            </button>
+          <Link
+            href="/journal"
+            aria-label="View all travel articles"
+            className="home-journal-viewall"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: "44px",
+              color: "#FFFFFF",
+              textDecoration: "none",
+              borderRadius: "4px",
+              padding: "0.65rem 1.25rem",
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+            }}
+          >
+            VIEW ALL
           </Link>
+          <style>{`
+            .home-journal-viewall { background-color: #6B4E37; transition: background-color 0.3s ease; }
+            .home-journal-viewall:hover { background-color: #553D2B; }
+          `}</style>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {journalArticles.length === 0 && loading
+        {isError ? (
+          <SectionError message="Couldn't load travel articles." onRetry={onRetry} />
+        ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" aria-busy={isLoading || undefined}>
+          {isLoading
             ? [1, 2, 3].map((i) => (
-                <div key={i} style={{ aspectRatio: "16/10", backgroundColor: "#F0F0F0", borderRadius: "8px", animation: "shimmer 1.5s infinite" }} />
+                <div key={i} aria-hidden="true" className="skeleton" style={{ aspectRatio: "16/10", borderRadius: "8px" }} />
               ))
-            : journalArticles.map((art: any) => (
+            : journalArticles.map((art: any) => {
+                const label = getCategoryLabel(art.tags);
+                const imageUrl = getShopifyImageUrl(art.image?.url, 600);
+                return (
                 <Link key={art.id} href={`/journal/${art.handle}`} style={{ textDecoration: "none", display: "block" }}>
                   <div className="journal-card">
                     <div className="journal-card-image-wrap" style={{ aspectRatio: "16/10", position: "relative", width: "100%", overflow: "hidden" }}>
-                      <Image
-                        src={getShopifyImageUrl(art.image?.url, 600) || "https://images.unsplash.com/photo-1594938298603-c8148c4b4266?w=600&q=80"}
-                        alt={art.title}
+                      {imageUrl && <Image
+                        src={imageUrl}
+                        alt=""
                         fill
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         style={{ objectFit: "cover" }}
-                      />
-                      <div
+                      />}
+                      {label && <div
                         style={{
                           position: "absolute",
                           top: "1.25rem",
                           left: "1.25rem",
-                          backgroundColor: "rgba(196, 167, 125, 0.85)",
+                          backgroundColor: "#6B4E37",
                           color: "#FFFFFF",
                           padding: "0.35rem 0.75rem",
                           borderRadius: "3px",
                           fontFamily: "'Montserrat', sans-serif",
-                          fontSize: "0.7rem",
-                          fontWeight: 500,
+                          fontSize: "0.75rem",
+                          fontWeight: 600,
                           letterSpacing: "0.02em",
                           zIndex: 10,
                         }}
                       >
-                        {getCategoryLabel(art.tags)}
-                      </div>
+                        {label}
+                      </div>}
                     </div>
                     <div className="journal-card-body">
                       <h3
@@ -113,7 +129,7 @@ export function JournalSection({ journalArticles, loading }: JournalSectionProps
                         style={{
                           fontFamily: "'Montserrat', sans-serif",
                           fontSize: "0.875rem",
-                          color: "rgba(30,30,30,0.6)",
+                          color: "rgba(30,30,30,0.75)",
                           lineHeight: 1.6,
                           marginBottom: "1.25rem",
                         }}
@@ -126,7 +142,7 @@ export function JournalSection({ journalArticles, loading }: JournalSectionProps
                           fontFamily: "'Montserrat', sans-serif",
                           fontSize: "0.75rem",
                           fontWeight: 600,
-                          color: "#c4a77d",
+                          color: "#6B4E37",
                           letterSpacing: "0.05em",
                           display: "flex",
                           alignItems: "center",
@@ -134,13 +150,15 @@ export function JournalSection({ journalArticles, loading }: JournalSectionProps
                           textTransform: "uppercase",
                         }}
                       >
-                        READ MORE <ArrowRight size={12} style={{ color: "#c4a77d" }} />
+                        <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>READ MORE <ArrowRight size={12} style={{ color: "#6B4E37" }} /></span>
                       </div>
                     </div>
                   </div>
                 </Link>
-              ))}
+                );
+              })}
         </div>
+        )}
       </div>
     </section>
   );

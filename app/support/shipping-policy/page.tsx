@@ -1,158 +1,130 @@
 // app/support/shipping-policy/page.tsx
-"use client";
+import type { CSSProperties } from "react";
+import { POLICY } from "@/lib/site";
+import PolicyLayout, { MailLink, PolicyLink, PolicyList, type PolicySection } from "@/components/support/PolicyLayout";
+import {
+  DELIVERY_TIME_TEXT,
+  FEE,
+  FREE_FROM,
+  INDIA_ONLY_TEXT,
+  POLICY_LAST_UPDATED,
+  SHIPPING_FEE_TEXT,
+} from "@/components/support/policyFacts";
+
+const cell: CSSProperties = { padding: "0.75rem 1rem", borderBottom: "1px solid rgba(0,0,0,0.08)", textAlign: "left" };
+
+// TODO(store owner): courier partner names, any cash-on-delivery charge and a lost-parcel
+// policy are not known yet. Add them here once confirmed.
+
+const sections: PolicySection[] = [
+  {
+    id: "where-we-ship",
+    title: "Where we ship",
+    content: <p style={{ margin: 0 }}>{INDIA_ONLY_TEXT} Checkout accepts Indian delivery addresses only.</p>,
+  },
+  {
+    id: "shipping-charges",
+    title: "Shipping charges",
+    content: (
+      <>
+        <p style={{ margin: "0 0 1rem" }}>{SHIPPING_FEE_TEXT}</p>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", color: "#1E1E1E" }}>
+            <caption style={{ textAlign: "left", fontWeight: 600, marginBottom: "0.5rem" }}>Shipping fee by order value</caption>
+            <thead>
+              <tr style={{ backgroundColor: "#F7F3EE" }}>
+                <th scope="col" style={cell}>Order value (products)</th>
+                <th scope="col" style={cell}>Shipping</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={cell}>Below {FREE_FROM}</td>
+                <td style={cell}>{FEE}</td>
+              </tr>
+              <tr>
+                <td style={cell}>{FREE_FROM} or more</td>
+                <td style={cell}>Free</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style={{ margin: "1rem 0 0" }}>The shipping charge is shown at checkout before you pay.</p>
+      </>
+    ),
+  },
+  {
+    id: "delivery-time",
+    title: "Processing and delivery time",
+    content: (
+      <>
+        <PolicyList
+          items={[
+            `Packing: ${POLICY.processingDays} business days after your order is confirmed. Orders are not packed or shipped on Sundays or public holidays.`,
+            `Delivery: ${POLICY.deliveryDays} business days after dispatch, depending on your location.`,
+          ]}
+        />
+        <p style={{ margin: 0 }}>
+          {DELIVERY_TIME_TEXT} Timelines can occasionally vary because of courier delays or events outside our control.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "tracking",
+    title: "Order tracking",
+    content: (
+      <p style={{ margin: 0 }}>
+        When your order ships, we email you the tracking details. You can also{" "}
+        <PolicyLink href="/order-tracking">track your order</PolicyLink> or see its status in{" "}
+        <PolicyLink href="/account/orders">My Orders</PolicyLink>.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Cancelling or changing an order",
+    content: (
+      <p style={{ margin: 0 }}>
+        Until your order is packed, you can cancel it, lower an item&apos;s quantity or remove an item from{" "}
+        <PolicyLink href="/account/orders">My Orders</PolicyLink>. See the <PolicyLink href="/support/return-policy#cancellation">cancellation policy</PolicyLink>{" "}
+        for details.
+      </p>
+    ),
+  },
+  {
+    id: "delays",
+    title: "Delays",
+    content: (
+      <p style={{ margin: 0 }}>
+        Nomadica is not responsible for delays caused by courier partners, natural events or other circumstances beyond our control, but we
+        will help you resolve any shipping problem. Email <MailLink /> with your order number.
+      </p>
+    ),
+  },
+  {
+    id: "address",
+    title: "Delivery address",
+    content: (
+      <p style={{ margin: 0 }}>
+        Please make sure your delivery details are correct. Nomadica is not responsible for orders delivered to an incorrect address provided
+        at checkout.
+      </p>
+    ),
+  },
+];
 
 export default function ShippingPolicyPage() {
-  const sections = [
-    {
-      num: "1",
-      title: "Order Processing Time",
-      content: "All orders are processed within 1-3 business days after order confirmation. Orders are not processed or shipped on Sundays or public holidays."
-    },
-    {
-      num: "2",
-      title: "Shipping Time",
-      content: "Once dispatched, orders are typically delivered within 4-7 business days depending on the delivery location. Delivery timelines may vary due to unforeseen circumstances or courier delays."
-    },
-    {
-      num: "3",
-      title: "Shipping Charges",
-      content: "Shipping charges, if applicable, will be calculated and displayed at checkout before completing your purchase."
-    },
-    {
-      num: "4",
-      title: "Order Tracking",
-      content: "Once your order is shipped, you will receive a confirmation email with tracking details to monitor your shipment."
-    },
-    {
-      num: "5",
-      title: "Delays",
-      content: "Nomadica is not responsible for delays caused by courier partners, natural events, or circumstances beyond our control. However, we will assist you in resolving any shipping-related concerns."
-    },
-    {
-      num: "6",
-      title: "Incorrect Address",
-      content: "Please ensure that your shipping details are accurate. Nomadica is not responsible for orders delivered to incorrectly provided addresses."
-    }
-  ];
-
   return (
-    <div style={{ backgroundColor: "#F9F8F6", minHeight: "100vh", paddingBottom: "5rem" }}>
-      
-      {/* Top Banner */}
-      <div 
-        style={{ 
-          backgroundColor: "#C4B5A0", 
-          padding: "5rem 1.5rem", 
-          textAlign: "center",
-          color: "#FFFFFF"
-        }}
-      >
-        <h1 
-          style={{ 
-            fontFamily: "'Playfair Display', serif", 
-            fontSize: "clamp(2.5rem, 5vw, 3.5rem)", 
-            fontWeight: 500, 
-            margin: "0 0 0.5rem" 
-          }}
-        >
-          Shipping Policy
-        </h1>
-        <p 
-          style={{ 
-            fontFamily: "'Montserrat', sans-serif", 
-            fontSize: "1.05rem", 
-            fontWeight: 400,
-            opacity: 0.9,
-            margin: "0 auto",
-            maxWidth: "680px",
-            lineHeight: 1.6
-          }}
-        >
-          Thank you for shopping with Nomadica. We are committed to delivering your orders in a timely and secure manner.
-        </p>
-      </div>
-
-      {/* Content Card */}
-      <div style={{ maxWidth: "800px", margin: "2rem auto 0", padding: "0 1.5rem" }}>
-        <div 
-          style={{ 
-            backgroundColor: "#FFFFFF", 
-            border: "1px solid rgba(0,0,0,0.06)", 
-            borderRadius: "12px", 
-            padding: "3.5rem 3rem",
-            boxShadow: "0 10px 40px rgba(0,0,0,0.03)",
-            fontFamily: "'Montserrat', sans-serif"
-          }}
-        >
-          {/* Policy Sections */}
-          {sections.map((sec) => (
-            <div key={sec.num} style={{ marginBottom: "2.5rem" }}>
-              <h3 
-                style={{ 
-                  fontFamily: "'Playfair Display', serif", 
-                  fontSize: "1.35rem", 
-                  fontWeight: 600, 
-                  color: "#1E1E1E",
-                  margin: "0 0 1rem",
-                  borderBottom: "1px solid #C4B5A0",
-                  paddingBottom: "0.5rem"
-                }}
-              >
-                {sec.num}. {sec.title}
-              </h3>
-              <p style={{ fontSize: "0.925rem", color: "rgba(30,30,30,0.65)", lineHeight: 1.8, margin: 0 }}>
-                {sec.content}
-              </p>
-            </div>
-          ))}
-
-          {/* Need Help? Section */}
-          <div style={{ marginBottom: "3rem" }}>
-            <h3 
-              style={{ 
-                fontFamily: "'Playfair Display', serif", 
-                fontSize: "1.35rem", 
-                fontWeight: 600, 
-                color: "#1E1E1E",
-                margin: "0 0 1rem",
-                borderBottom: "1px solid #C4B5A0",
-                paddingBottom: "0.5rem"
-              }}
-            >
-              Need Help?
-            </h3>
-            <p style={{ fontSize: "0.925rem", color: "rgba(30,30,30,0.65)", lineHeight: 1.8, margin: 0 }}>
-              If you have any questions regarding shipping or need assistance with your order, please contact us at:{" "}
-              <a 
-                href="mailto:support@nomadica.in" 
-                style={{ 
-                  color: "#C4B5A0", 
-                  fontWeight: 600, 
-                  textDecoration: "none" 
-                }}
-              >
-                support@nomadica.in
-              </a>
-            </p>
-          </div>
-
-          {/* Footer Metadata */}
-          <div 
-            style={{ 
-              textAlign: "center", 
-              paddingTop: "2rem", 
-              borderTop: "1px solid rgba(0,0,0,0.06)",
-              fontSize: "0.8rem",
-              color: "rgba(30,30,30,0.4)"
-            }}
-          >
-            <p style={{ margin: "0 0 0.25rem" }}>Effective Date: February 2026</p>
-            <p style={{ margin: 0 }}>Last Updated: February 19, 2026</p>
-          </div>
-
-        </div>
-      </div>
-
-    </div>
+    <PolicyLayout
+      title="Shipping Policy"
+      intro="Where we ship, what it costs and how long it takes."
+      summary={
+        <PolicyList items={[INDIA_ONLY_TEXT, SHIPPING_FEE_TEXT, DELIVERY_TIME_TEXT]} />
+      }
+      sections={sections}
+      showToc
+      lastUpdated={POLICY_LAST_UPDATED}
+    />
   );
 }

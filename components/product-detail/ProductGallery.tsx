@@ -1,233 +1,136 @@
 "use client";
+import { useRef } from "react";
 import Image from "next/image";
-import { Heart } from "lucide-react";
+import { Heart, Maximize2 } from "lucide-react";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
 import type { ProductDetails } from "./productDetailUtils";
+import styles from "./ProductDetail.module.css";
+import { COLORS, FONTS, RADIUS } from "@/components/shop/tokens";
 
 interface ProductGalleryProps {
   product: ProductDetails;
-  hasMockup: boolean;
-  isViewingMockup: boolean;
-  hoveredColorImage: string | null;
-  hoveredSwatchId: string | null;
-  uniqueColorVariations: any[];
-  activeDisplayImage: string;
+  /** Every photo of the product (lifestyle mockup first when there is one). */
+  images: string[];
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  /** Image shown while a colour swatch is hovered. */
+  previewImage: string | null;
   wishlisted: boolean;
-  isVariantActive: (v: any) => boolean;
-  handleColorSelect: (v: any, idx: number) => void;
-  setHoveredColorImage: (img: string | null) => void;
-  setHoveredSwatchId: (id: string | null) => void;
-  onMockupClick: () => void;
   onOpenLightbox: () => void;
   handleWishlistToggle: () => void;
 }
 
 export function ProductGallery({
   product,
-  hasMockup,
-  isViewingMockup,
-  hoveredColorImage,
-  hoveredSwatchId,
-  uniqueColorVariations,
-  activeDisplayImage,
+  images,
+  selectedIndex,
+  onSelect,
+  previewImage,
   wishlisted,
-  isVariantActive,
-  handleColorSelect,
-  setHoveredColorImage,
-  setHoveredSwatchId,
-  onMockupClick,
   onOpenLightbox,
   handleWishlistToggle,
 }: ProductGalleryProps) {
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const current = previewImage || images[selectedIndex] || "";
+  const count = images.length;
+
+  const go = (delta: number) => {
+    if (count > 1) onSelect((selectedIndex + delta + count) % count);
+  };
+
   return (
-    <div
-      className="product-detail-sticky-left"
-      style={{
-        display: "flex",
-        gap: "1.25rem",
-        alignItems: "flex-start",
-        width: "100%",
-      }}
-    >
-      {/* Vertical Thumbnail Strip: Mockup photo first, then all available color variants */}
-      <div
-        className="hide-scrollbar"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.625rem",
-          width: "64px",
-          flexShrink: 0,
-          maxHeight: "calc(100vh - 130px)",
-          overflowY: "auto",
-        }}
-      >
-        {/* Mockup photo is only shown if product has a mockup */}
-        {hasMockup && product.images && product.images[0] && (
-          <button
-            onClick={onMockupClick}
-            style={{
-              width: "64px",
-              height: "auto",
-              aspectRatio: "3/4",
-              overflow: "hidden",
-              borderRadius: "6px",
-              border: (isViewingMockup && !hoveredColorImage) ? "2px solid #C1A886" : "1px solid rgba(30, 30, 30, 0.2)",
-              cursor: "pointer",
-              padding: 0,
-              background: "#FFFFFF",
-              position: "relative",
-              transition: "border-color 0.2s ease, transform 0.2s ease",
-              flexShrink: 0,
-            }}
-            title="Lifestyle mockup photo"
-            onMouseEnter={(e) => {
-              if (!isViewingMockup || !!hoveredColorImage) (e.currentTarget as HTMLElement).style.borderColor = "#1E1E1E";
-            }}
-            onMouseLeave={(e) => {
-              if (!isViewingMockup || !!hoveredColorImage) (e.currentTarget as HTMLElement).style.borderColor = "rgba(30, 30, 30, 0.2)";
-            }}
-          >
+    <div className={styles.galleryInner}>
+      {count > 1 && (
+        <div className={styles.thumbs} role="group" aria-label="Product photos">
+          {images.map((img, idx) => {
+            const selected = idx === selectedIndex && !previewImage;
+            return (
+              <button
+                key={`${img}-${idx}`}
+                type="button"
+                onClick={() => onSelect(idx)}
+                className={`${styles.thumb} ${styles.focusable}`}
+                aria-label={`Photo ${idx + 1} of ${count}`}
+                aria-pressed={selected}
+                style={{ border: selected ? `2px solid ${COLORS.brown}` : "1px solid rgba(30, 30, 30, 0.2)" }}
+              >
+                <Image src={getShopifyImageUrl(img, 160)} alt="" fill sizes="68px" style={{ objectFit: "cover" }} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className={styles.mainWrap}>
+        <div
+          className={styles.mainImage}
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+          }}
+          onTouchEnd={(e) => {
+            const start = touchStart.current;
+            touchStart.current = null;
+            if (!start) return;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - start.x;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - start.y)) go(dx < 0 ? 1 : -1);
+          }}
+        >
+          {current ? (
             <Image
-              src={getShopifyImageUrl(product.images[0], 160)}
-              alt="Lifestyle mockup"
+              src={getShopifyImageUrl(current, 1000)}
+              alt={`${product.name}${count > 1 ? `, photo ${selectedIndex + 1} of ${count}` : ""}`}
               fill
-              sizes="64px"
+              priority
+              sizes="(max-width: 1023px) 100vw, 640px"
               style={{ objectFit: "cover" }}
             />
-          </button>
-        )}
+          ) : (
+            <div aria-hidden="true" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONTS.serif, fontSize: "1.5rem", color: COLORS.muted }}>
+              Nomadica
+            </div>
+          )}
 
-        {/* All available color variants */}
-        {uniqueColorVariations.map((v, idx) => {
-          const isCurrentProduct = isVariantActive(v);
-          const isSelected = (isCurrentProduct && !isViewingMockup && !hoveredColorImage) || hoveredSwatchId === v.id;
-
-          return (
+          {/* Open the full-screen view (a real button, so it works with a keyboard) */}
+          {current && (
             <button
-              key={v.id || idx}
-              onClick={() => handleColorSelect(v, idx)}
-              onMouseEnter={() => {
-                setHoveredColorImage(v.image);
-                setHoveredSwatchId(v.id);
-              }}
-              onMouseLeave={() => {
-                setHoveredColorImage(null);
-                setHoveredSwatchId(null);
-              }}
-              style={{
-                width: "64px",
-                height: "auto",
-                aspectRatio: "3/4",
-                overflow: "hidden",
-                borderRadius: "6px",
-                border: isSelected ? "2px solid #C1A886" : "1px solid rgba(30, 30, 30, 0.2)",
-                boxShadow: isSelected ? "0 0 0 1px #C1A886" : "none",
-                cursor: "pointer",
-                padding: 0,
-                background: "#FFFFFF",
-                position: "relative",
-                transition: "border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease",
-                flexShrink: 0,
-              }}
-              title={v.colorName}
-            >
-              <Image
-                src={getShopifyImageUrl(v.image, 160)}
-                alt={v.colorName}
-                fill
-                sizes="64px"
-                style={{ objectFit: "cover" }}
-              />
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main Image */}
-      <div style={{ flexGrow: 1, minWidth: 0 }}>
-        <div
-          onClick={onOpenLightbox}
-          style={{
-            position: "relative",
-            aspectRatio: "3/4",
-            maxHeight: "calc(100vh - 130px)",
-            overflow: "hidden",
-            backgroundColor: "#FFFFFF",
-            borderRadius: "10px",
-            boxShadow: "0 4px 20px rgba(0, 0, 0, 0.06)",
-            cursor: "zoom-in",
-          }}
-          title="Click to expand"
-        >
-          <Image
-            src={getShopifyImageUrl(activeDisplayImage, 1000)}
-            alt={product.name}
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 700px"
-            style={{ objectFit: "cover", transition: "opacity 0.3s ease" }}
-          />
-
-          {/* Floating Bestseller Badge */}
-          <div
-            style={{
-              position: "absolute",
-              top: "16px",
-              left: "16px",
-              backgroundColor: "#1E1E1E",
-              color: "#FFFFFF",
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: "0.6875rem",
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              padding: "0.35rem 0.75rem",
-              borderRadius: "4px",
-              zIndex: 5,
-            }}
-          >
-            {product.badge || "BESTSELLER"}
-          </div>
-
-          {/* Floating Wishlist Heart Button */}
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleWishlistToggle();
-            }}
-            style={{
-              position: "absolute",
-              top: "16px",
-              right: "16px",
-              width: "44px",
-              height: "44px",
-              borderRadius: "50%",
-              backgroundColor: "#FFFFFF",
-              border: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-              zIndex: 5,
-              transition: "transform 0.2s ease"
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.transform = "scale(1.1)";
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.transform = "scale(1)";
-            }}
-            aria-label="Toggle wishlist"
-          >
-            <Heart
-              size={20}
-              fill={wishlisted ? "#E53935" : "none"}
-              color={wishlisted ? "#E53935" : "#1E1E1E"}
+              type="button"
+              onClick={onOpenLightbox}
+              aria-label="Open full-screen photos"
+              className={styles.focusable}
+              style={{ position: "absolute", inset: 0, background: "transparent", border: "none", cursor: "zoom-in", zIndex: 1 }}
             />
+          )}
+
+          {product.badge && (
+            <span style={{ position: "absolute", top: 16, left: 16, backgroundColor: COLORS.charcoal, color: "#FFFFFF", fontFamily: FONTS.sans, fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", padding: "0.35rem 0.75rem", borderRadius: RADIUS.control, zIndex: 2, pointerEvents: "none" }}>
+              {product.badge}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleWishlistToggle}
+            aria-pressed={wishlisted}
+            aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+            className={styles.focusable}
+            style={{ position: "absolute", top: 12, right: 12, width: 44, height: 44, borderRadius: "50%", backgroundColor: "#FFFFFF", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 2px 10px rgba(0,0,0,0.08)", zIndex: 2 }}
+          >
+            <Heart size={20} aria-hidden="true" fill={wishlisted ? COLORS.wishlist : "none"} color={wishlisted ? COLORS.wishlist : COLORS.charcoal} />
           </button>
+
+          {current && (
+            <span aria-hidden="true" style={{ position: "absolute", bottom: 12, right: 12, width: 36, height: 36, borderRadius: "50%", backgroundColor: "rgba(255,255,255,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2, pointerEvents: "none" }}>
+              <Maximize2 size={16} color={COLORS.charcoal} />
+            </span>
+          )}
+
+          {count > 1 && (
+            <span aria-hidden="true" style={{ position: "absolute", bottom: 12, left: 12, padding: "0.2rem 0.6rem", borderRadius: RADIUS.pill, backgroundColor: "rgba(255,255,255,0.9)", fontFamily: FONTS.sans, fontSize: "0.75rem", color: COLORS.charcoal, zIndex: 2, pointerEvents: "none" }}>
+              {selectedIndex + 1} / {count}
+            </span>
+          )}
         </div>
       </div>
     </div>

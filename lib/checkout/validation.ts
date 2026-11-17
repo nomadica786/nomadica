@@ -1,6 +1,7 @@
 // lib/checkout/validation.ts
 // Input checks and payment signature verification for checkout.
 import crypto from 'crypto';
+import { normalizeIndianMobile, SHIPPING_FIELDS, validateShippingFields } from '@/app/checkout/checkoutFields';
 
 export interface ShippingDetails {
   email: string;
@@ -15,7 +16,8 @@ export interface ShippingDetails {
 }
 
 export class CheckoutError extends Error {
-  constructor(message: string, public status = 400) {
+  /** `field` names the shipping field the message is about, so the page can show it there. */
+  constructor(message: string, public status = 400, public field?: string) {
     super(message);
   }
 }
@@ -38,13 +40,13 @@ export function readShipping(body: Record<string, unknown>): ShippingDetails {
     city: str(body.city, 100),
     province: str(body.province, 100),
     zip: str(body.zip, 20),
-    phone: str(body.phone, 20) || undefined,
+    phone: str(body.phone, 20),
   };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) throw new CheckoutError('A valid email is required');
-  for (const field of ['firstName', 'lastName', 'address1', 'city', 'province', 'zip'] as const) {
-    if (!details[field]) throw new CheckoutError(`Missing ${field}`);
-  }
-  if (!/^\d{6}$/.test(details.zip)) throw new CheckoutError('PIN code must be 6 digits');
+  // Same rules and messages as the checkout form; couriers need the mobile number.
+  const errors = validateShippingFields({ ...details, phone: details.phone ?? '' });
+  const first = SHIPPING_FIELDS.find((f) => errors[f]);
+  if (first) throw new CheckoutError(errors[first]!, 400, first);
+  details.phone = normalizeIndianMobile(details.phone) ?? undefined;
   return details;
 }
 

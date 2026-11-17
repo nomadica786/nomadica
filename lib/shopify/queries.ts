@@ -4,113 +4,187 @@
  * GraphQL Queries and Mutations for Shopify APIs
  */
 
+// ---- Shared product fields ----
+
+const METAOBJECT_REFERENCE = `
+  id
+  value
+  reference {
+    ... on Metaobject {
+      id
+      handle
+      type
+      fields {
+        key
+        value
+        reference {
+          ... on MediaImage {
+            image {
+              url
+            }
+          }
+          ... on GenericFile {
+            url
+          }
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * Fields every product card and listing needs. `badgeField` is the optional
+ * custom.badge metafield: a badge shows only when the store sets one.
+ */
+const PRODUCT_CARD_FIELDS = `
+  id
+  title
+  description
+  handle
+  createdAt
+  productType
+  productTypeConfig: metafield(namespace: "custom", key: "product_type_configuration") {
+    ${METAOBJECT_REFERENCE}
+  }
+  metafieldProductType: metafield(namespace: "custom", key: "product_type") {
+    ${METAOBJECT_REFERENCE}
+  }
+  badgeField: metafield(namespace: "custom", key: "badge") {
+    value
+  }
+  tags
+  options {
+    name
+    values
+  }
+  collections(first: 10) {
+    edges {
+      node {
+        title
+        handle
+      }
+    }
+  }
+  images(first: 5) {
+    edges {
+      node {
+        url
+        altText
+      }
+    }
+  }
+  variants(first: 25) {
+    edges {
+      node {
+        id
+        title
+        selectedOptions {
+          name
+          value
+        }
+        price {
+          amount
+          currencyCode
+        }
+        compareAtPrice {
+          amount
+          currencyCode
+        }
+        available: availableForSale
+      }
+    }
+  }
+`;
+
+/**
+ * Product page fields: the card fields plus the description (as HTML) and the optional
+ * custom.materials / custom.care_instructions metafields. Metafields the store hasn't
+ * created simply come back null.
+ */
+const PRODUCT_DETAIL_FIELDS = `
+  id
+  title
+  description
+  descriptionHtml
+  handle
+  createdAt
+  productType
+  productTypeConfig: metafield(namespace: "custom", key: "product_type_configuration") {
+    ${METAOBJECT_REFERENCE}
+  }
+  metafieldProductType: metafield(namespace: "custom", key: "product_type") {
+    ${METAOBJECT_REFERENCE}
+  }
+  badgeField: metafield(namespace: "custom", key: "badge") {
+    value
+  }
+  materialsField: metafield(namespace: "custom", key: "materials") {
+    value
+  }
+  careField: metafield(namespace: "custom", key: "care_instructions") {
+    value
+  }
+  tags
+  options {
+    name
+    values
+  }
+  collections(first: 5) {
+    edges {
+      node {
+        title
+        handle
+      }
+    }
+  }
+  images(first: 20) {
+    edges {
+      node {
+        url
+        altText
+      }
+    }
+  }
+  variants(first: 100) {
+    edges {
+      node {
+        id
+        title
+        selectedOptions {
+          name
+          value
+        }
+        price {
+          amount
+          currencyCode
+        }
+        compareAtPrice {
+          amount
+          currencyCode
+        }
+        available: availableForSale
+      }
+    }
+  }
+`;
+
 // ============ STOREFRONT API QUERIES ============
 
 export const STOREFRONT_QUERIES = {
   // Products
+  //
+  // List queries accept an optional sort and cursor so listings can load more pages
+  // ("Load more") and sort on the server. Unset variables fall back to Shopify's defaults.
   GET_PRODUCTS: `
-    query GetProducts($first: Int!, $after: String) {
-      products(first: $first, after: $after) {
+    query GetProducts($first: Int!, $after: String, $sortKey: ProductSortKeys, $reverse: Boolean, $query: String) {
+      products(first: $first, after: $after, sortKey: $sortKey, reverse: $reverse, query: $query) {
         pageInfo {
           hasNextPage
           endCursor
         }
         edges {
           node {
-            id
-            title
-            description
-            handle
-            createdAt
-            productType
-            productTypeConfig: metafield(namespace: "custom", key: "product_type_configuration") {
-              id
-              value
-              reference {
-                ... on Metaobject {
-                  id
-                  handle
-                  type
-                  fields {
-                    key
-                    value
-                    reference {
-                      ... on MediaImage {
-                        image {
-                          url
-                        }
-                      }
-                      ... on GenericFile {
-                        url
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            metafieldProductType: metafield(namespace: "custom", key: "product_type") {
-              id
-              value
-              reference {
-                ... on Metaobject {
-                  id
-                  handle
-                  type
-                  fields {
-                    key
-                    value
-                    reference {
-                      ... on MediaImage {
-                        image {
-                          url
-                        }
-                      }
-                      ... on GenericFile {
-                        url
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            tags
-            options {
-              name
-              values
-            }
-            collections(first: 10) {
-              edges {
-                node {
-                  title
-                  handle
-                }
-              }
-            }
-            images(first: 5) {
-              edges {
-                node {
-                  url
-                  altText
-                }
-              }
-            }
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  title
-                  selectedOptions {
-                    name
-                    value
-                  }
-                  price {
-                    amount
-                    currencyCode
-                  }
-                  available: availableForSale
-                }
-              }
-            }
+            ${PRODUCT_CARD_FIELDS}
           }
         }
       }
@@ -121,86 +195,28 @@ export const STOREFRONT_QUERIES = {
     query GetProductByHandle($handle: String!) {
       # Aliased so callers keep reading data.productByHandle (productByHandle is deprecated).
       productByHandle: product(handle: $handle) {
-        id
-        title
-        description
-        handle
-        productType
-        productTypeConfig: metafield(namespace: "custom", key: "product_type_configuration") {
-          id
-          value
-          reference {
-            ... on Metaobject {
-              id
-              handle
-              type
-              fields {
-                key
-                value
-                reference {
-                  ... on MediaImage {
-                    image {
-                      url
-                    }
-                  }
-                  ... on GenericFile {
-                    url
-                  }
-                }
-              }
-            }
-          }
-        }
-        metafieldProductType: metafield(namespace: "custom", key: "product_type") {
-          id
-          value
-          reference {
-            ... on Metaobject {
-              id
-              handle
-              type
-              fields {
-                key
-                value
-                reference {
-                  ... on MediaImage {
-                    image {
-                      url
-                    }
-                  }
-                  ... on GenericFile {
-                    url
-                  }
-                }
-              }
-            }
-          }
-        }
-        images(first: 10) {
-          edges {
-            node {
-              url
-              altText
-            }
-          }
-        }
-        variants(first: 100) {
-          edges {
-            node {
-              id
-              title
-              price {
-                amount
-                currencyCode
-              }
-              available: availableForSale
-            }
-          }
-        }
+        ${PRODUCT_DETAIL_FIELDS}
       }
     }
   `,
 
+  /** Only the handle, for redirecting old /shop/product-details?id= links. */
+  GET_PRODUCT_HANDLE_BY_ID: `
+    query GetProductHandleById($id: ID!) {
+      product(id: $id) {
+        handle
+      }
+    }
+  `,
+
+  /** Shopify's own "related products" for the product page. */
+  GET_PRODUCT_RECOMMENDATIONS: `
+    query GetProductRecommendations($productId: ID!) {
+      productRecommendations(productId: $productId, intent: RELATED) {
+        ${PRODUCT_CARD_FIELDS}
+      }
+    }
+  `,
   SEARCH_PRODUCTS: `
     query SearchProducts($query: String!, $first: Int!) {
       search(first: $first, query: $query, types: PRODUCT) {
@@ -275,6 +291,10 @@ export const STOREFRONT_QUERIES = {
                       amount
                       currencyCode
                     }
+                    compareAtPrice {
+                      amount
+                      currencyCode
+                    }
                   }
                 }
               }
@@ -313,116 +333,30 @@ export const STOREFRONT_QUERIES = {
   `,
 
   GET_COLLECTION_BY_HANDLE: `
-    query GetCollectionByHandle($handle: String!, $first: Int!) {
+    query GetCollectionByHandle($handle: String!, $first: Int!, $after: String, $sortKey: ProductCollectionSortKeys, $reverse: Boolean) {
       # Aliased so callers keep reading data.collectionByHandle (collectionByHandle is deprecated).
       collectionByHandle: collection(handle: $handle) {
         id
         title
+        handle
         description
-        products(first: $first) {
+        image {
+          url
+        }
+        products(first: $first, after: $after, sortKey: $sortKey, reverse: $reverse) {
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
           edges {
             node {
-              id
-              title
-              description
-              handle
-              createdAt
-              productType
-              productTypeConfig: metafield(namespace: "custom", key: "product_type_configuration") {
-                id
-                value
-                reference {
-                  ... on Metaobject {
-                    id
-                    handle
-                    type
-                    fields {
-                      key
-                      value
-                      reference {
-                        ... on MediaImage {
-                          image {
-                            url
-                          }
-                        }
-                        ... on GenericFile {
-                          url
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-              metafieldProductType: metafield(namespace: "custom", key: "product_type") {
-                id
-                value
-                reference {
-                  ... on Metaobject {
-                    id
-                    handle
-                    type
-                    fields {
-                      key
-                      value
-                      reference {
-                        ... on MediaImage {
-                          image {
-                            url
-                          }
-                        }
-                        ... on GenericFile {
-                          url
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-              tags
-              options {
-                name
-                values
-              }
-              collections(first: 10) {
-                edges {
-                  node {
-                    title
-                    handle
-                  }
-                }
-              }
-              images(first: 5) {
-                edges {
-                  node {
-                    url
-                    altText
-                  }
-                }
-              }
-              variants(first: 10) {
-                edges {
-                  node {
-                    id
-                    title
-                    selectedOptions {
-                      name
-                      value
-                    }
-                    price {
-                      amount
-                      currencyCode
-                    }
-                    available: availableForSale
-                  }
-                }
-              }
+              ${PRODUCT_CARD_FIELDS}
             }
           }
         }
       }
     }
   `,
-
   // Cart
   CREATE_CART: `
     mutation CreateCart($input: CartInput!) {
@@ -451,6 +385,10 @@ export const STOREFRONT_QUERIES = {
                       }
                     }
                     price {
+                      amount
+                      currencyCode
+                    }
+                    compareAtPrice {
                       amount
                       currencyCode
                     }
@@ -498,6 +436,10 @@ export const STOREFRONT_QUERIES = {
                     }
                   }
                   price {
+                    amount
+                    currencyCode
+                  }
+                  compareAtPrice {
                     amount
                     currencyCode
                   }
@@ -567,6 +509,10 @@ export const STOREFRONT_QUERIES = {
                       amount
                       currencyCode
                     }
+                    compareAtPrice {
+                      amount
+                      currencyCode
+                    }
                   }
                 }
               }
@@ -610,6 +556,10 @@ export const STOREFRONT_QUERIES = {
                       amount
                       currencyCode
                     }
+                    compareAtPrice {
+                      amount
+                      currencyCode
+                    }
                   }
                 }
               }
@@ -650,6 +600,10 @@ export const STOREFRONT_QUERIES = {
                       }
                     }
                     price {
+                      amount
+                      currencyCode
+                    }
+                    compareAtPrice {
                       amount
                       currencyCode
                     }

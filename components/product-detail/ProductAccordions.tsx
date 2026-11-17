@@ -1,75 +1,97 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { AccordionItem } from "./AccordionItem";
+import type { ProductDetails } from "./productDetailUtils";
+import { sanitizeDescriptionHtml } from "@/lib/products/description";
+import { deliveryEstimate } from "@/lib/products/delivery";
+import { POLICY } from "@/lib/site";
+import { formatINR } from "@/lib/pricing";
+import styles from "./ProductDetail.module.css";
 
-export function ProductAccordions() {
-  const [openAccordion, setOpenAccordion] = useState<Record<string, boolean>>({
-    details: false,
-    sizeChart: false,
-    shipping: false,
-    usage: false,
-  });
+/** Care for printed tees: shown only for T-shirts without their own care instructions. */
+const PRINTED_TEE_CARE = [
+  "Wash inside out",
+  "Do not twist or wring while drying (this may damage the print)",
+  "Do not tumble dry",
+  "Iron inside out; do not iron directly on the print",
+];
 
-  const toggleAccordion = (key: string) => {
-    setOpenAccordion(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
-  };
+const lines = (text: string) =>
+  text
+    .split(/\r?\n|•/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+interface ProductAccordionsProps {
+  product: ProductDetails;
+  /** True for T-shirts (printed tee care applies when the store gives none). */
+  isTee: boolean;
+}
+
+export function ProductAccordions({ product, isTee }: ProductAccordionsProps) {
+  const [open, setOpen] = useState<Record<string, boolean>>({ details: true });
+  const toggle = (key: string) => setOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const html = sanitizeDescriptionHtml(product.descriptionHtml);
+  const materials = lines(product.materials);
+  const care = product.care ? lines(product.care) : isTee ? PRINTED_TEE_CARE : [];
+  const estimate = deliveryEstimate();
 
   return (
-    <div style={{ borderTop: "1px solid rgba(30, 30, 30, 0.1)" }}>
-      <AccordionItem
-        title="Product Details"
-        isOpen={openAccordion.details}
-        onToggle={() => toggleAccordion("details")}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <div>Unisex T-Shirts</div>
-          <div>100% Cotton</div>
-          <div>Premium quality</div>
-          <div>Soft, breathable fabric</div>
-          <div>Durable print that lasts</div>
-        </div>
+    <div style={{ borderTop: "1px solid rgba(30, 30, 30, 0.12)" }}>
+      <AccordionItem title="Product details" isOpen={!!open.details} onToggle={() => toggle("details")}>
+        {html ? (
+          // Sanitised: only simple formatting tags, no attributes or scripts (lib/products/description).
+          <div className={styles.description} dangerouslySetInnerHTML={{ __html: html }} />
+        ) : product.description ? (
+          <p style={{ margin: 0, whiteSpace: "pre-line" }}>{product.description}</p>
+        ) : (
+          <p style={{ margin: 0 }}>Travel-inspired design by Nomadica. For questions about this product, please contact our support team.</p>
+        )}
+        {materials.length > 0 && (
+          <>
+            <p style={{ fontWeight: 600, color: "#1E1E1E", margin: "1rem 0 0.25rem" }}>Materials</p>
+            <ul style={{ margin: 0, paddingLeft: "1.25rem", listStyle: "disc" }}>
+              {materials.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </AccordionItem>
 
-      <AccordionItem
-        title="Size Chart"
-        isOpen={openAccordion.sizeChart}
-        onToggle={() => toggleAccordion("sizeChart")}
-      >
-        <div style={{ paddingTop: "0.5rem" }}>
-          <img
-            src="/Size_Chart.jpg"
-            alt="Size Chart"
-            style={{ width: "100%", height: "auto", borderRadius: "4px" }}
-          />
-        </div>
-      </AccordionItem>
+      {care.length > 0 && (
+        <AccordionItem title="Care instructions" isOpen={!!open.care} onToggle={() => toggle("care")}>
+          <ul style={{ margin: 0, paddingLeft: "1.25rem", listStyle: "disc" }}>
+            {care.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </AccordionItem>
+      )}
 
-      <AccordionItem
-        title="Shipping & Delivery"
-        isOpen={openAccordion.shipping}
-        onToggle={() => toggleAccordion("shipping")}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <div>Orders are processed within 2–3 business days</div>
-          <div>Delivery within 5–7 business days</div>
-          <div>3-days return policy</div>
-        </div>
-      </AccordionItem>
-
-      <AccordionItem
-        title="Usage Instructions"
-        isOpen={openAccordion.usage}
-        onToggle={() => toggleAccordion("usage")}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <div>Wash the T-shirt inside out</div>
-          <div>Do not twist or wring the t-shirt while drying (this may damage the print)</div>
-          <div>Do not tumble dry</div>
-          <div>Iron inside out and do not use iron directly on the print</div>
-        </div>
+      <AccordionItem title="Shipping & returns" isOpen={!!open.shipping} onToggle={() => toggle("shipping")}>
+        <ul style={{ margin: 0, paddingLeft: "1.25rem", listStyle: "disc", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+          <li>Orders are packed within {POLICY.processingDays} business days.</li>
+          <li>
+            Delivery takes {POLICY.deliveryDays} business days after dispatch{estimate.total ? ` (usually ${estimate.total} in all)` : ""}.
+          </li>
+          <li>
+            Free shipping on orders of {formatINR(POLICY.freeShippingThreshold)} or more; {formatINR(POLICY.shippingFee)} below that.
+          </li>
+          <li>
+            Returns accepted within {POLICY.returnDays} days of delivery. Damaged or wrong items must be reported within {POLICY.damageReportHours} hours of delivery.
+          </li>
+        </ul>
+        <p style={{ margin: "0.75rem 0 0", display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          <Link href="/support/return-policy" className="pd-focus" style={{ color: "#6B4E37", fontWeight: 600, textDecoration: "underline" }}>
+            Return policy
+          </Link>
+          <Link href="/support/shipping-policy" className="pd-focus" style={{ color: "#6B4E37", fontWeight: 600, textDecoration: "underline" }}>
+            Shipping policy
+          </Link>
+        </p>
       </AccordionItem>
     </div>
   );

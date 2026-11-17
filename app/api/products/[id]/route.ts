@@ -38,7 +38,15 @@ export async function GET(
                 node {
                   id
                   title
+                  selectedOptions {
+                    name
+                    value
+                  }
                   price {
+                    amount
+                    currencyCode
+                  }
+                  compareAtPrice {
                     amount
                     currencyCode
                   }

@@ -1,4 +1,8 @@
 // app/api/travel-shorts/route.ts
+//
+// Third-party YouTube travel films shown on /brand/story ("Travel inspiration"). These are
+// NOT Nomadica's own content; each one is credited to its channel on the page.
+// TODO(store owner): replace this list with Nomadica's own videos when available.
 import { NextRequest, NextResponse } from 'next/server';
 
 interface VerifiedVideo {
@@ -291,9 +295,6 @@ export async function GET(request: NextRequest) {
     // If there are more items in the pool, set the next page token
     const hasMore = endIndex < shuffledVideos.length;
     const nextPageToken = hasMore ? String(page + 1) : null;
-
-    // Simulate small latency to show loading state skeletons
-    await new Promise((resolve) => setTimeout(resolve, 400));
 
     return NextResponse.json({
       videos,

@@ -2,6 +2,7 @@
 //
 // Customer-facing messages for the Razorpay checkout window: failed payments,
 // cancelled payments, and a payment that went through but couldn't be confirmed.
+import { SITE } from '@/lib/site';
 
 /** The `error` object Razorpay passes to the `payment.failed` event. */
 export interface RazorpayPaymentError {
@@ -43,6 +44,6 @@ export function unconfirmedPaymentMessage(paymentId?: string): string {
   return (
     `We received your payment${ref}, but couldn't confirm your order on this page. ` +
     'Please don\'t pay again. Your order will be confirmed shortly, or refunded in full if it can\'t be. ' +
-    'For help, contact support@nomadica.in with the payment reference.'
+    `For help, contact ${SITE.supportEmail} with the payment reference.`
   );
 }

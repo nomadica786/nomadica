@@ -1,48 +1,34 @@
 // app/api/products/route.ts
-import { ShopifyStorefrontClient } from '@/lib/shopify/client';
-import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
-import { getEnvironment } from '@/utils/env';
-import { MOCK_PRODUCTS, formatProductGraphQL } from '@/utils/mockData';
+//
+// One page of products for listings and search.
+//   ?first=24            page size (1–100)
+//   &after=<cursor>      next page (pageInfo.endCursor of the previous page)
+//   &sort=PRICE&reverse=true   Shopify sort key
+//   &query=linen         Shopify product search
+//   &collection=<handle> products of one collection
+//   &list=new|best       new arrivals / best sellers (store collection if any, else Shopify's sort)
 import { NextResponse, NextRequest } from 'next/server';
-import { isDevelopment } from '@/lib/devMocks';
+import { fetchProductPage, type ListingKind } from '@/lib/shopify/products';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const list = searchParams.get('list');
+  const query = searchParams.get('query')?.trim().slice(0, 100);
   try {
-    const { searchParams } = new URL(request.url);
-    const first = parseInt(searchParams.get('first') || '12');
-    const after = searchParams.get('after');
-
-    const env = getEnvironment();
-    const storefrontToken = process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_ACCESS_TOKEN;
-
-    if (env.shopUrl && storefrontToken) {
-      const client = new ShopifyStorefrontClient(env.shopUrl, storefrontToken);
-      const data = await client.request(STOREFRONT_QUERIES.GET_PRODUCTS, { first, after });
-      return NextResponse.json(data);
-    }
+    const page = await fetchProductPage({
+      first: parseInt(searchParams.get('first') || '24', 10),
+      after: searchParams.get('after'),
+      sortKey: searchParams.get('sort')?.toUpperCase() || undefined,
+      reverse: searchParams.has('reverse') ? searchParams.get('reverse') === 'true' : undefined,
+      query: query || undefined,
+      collection: searchParams.get('collection') || undefined,
+      list: list === 'new' || list === 'best' ? (list as ListingKind) : undefined,
+    });
+    return NextResponse.json(page);
   } catch (error) {
-    console.error('Failed to fetch live products, falling back to mock:', error);
-  }
-
-  // Sample data is for local development only; production shows an error instead of fake items.
-  if (!isDevelopment) {
+    console.error('Failed to fetch products:', error);
     return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
-
-  // Fallback to mock data formatted in GraphQL structure
-  const edges = MOCK_PRODUCTS.map(product => ({
-    node: formatProductGraphQL(product)
-  }));
-
-  return NextResponse.json({
-    products: {
-      edges,
-      pageInfo: {
-        hasNextPage: false,
-        endCursor: null
-      }
-    }
-  });
 }

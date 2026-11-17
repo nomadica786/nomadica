@@ -1,9 +1,12 @@
 "use client";
-import React, { useState, useEffect } from "react";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import React, { useState, useEffect, useId, useRef } from "react";
 import Image from "next/image";
 import { X, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/components/api/api";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
+import { compareAtPrice, formatINR } from "@/lib/pricing";
+import { useModalDialog } from "@/components/orders/useModalDialog";
 
 export default function QuickViewModal({ product, onClose }: { product: any, onClose: () => void }) {
   // Strictly deduplicate colorVariants
@@ -57,12 +60,28 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
 
   // Reset index when color changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setImageIndex(0);
   }, [selectedColor]);
 
   const sizeOptions = currentVariants.length > 0
     ? Array.from(new Set(currentVariants.map((v: any) => v.node?.selectedOptions?.find((o: any) => o.name === 'Size')?.value).filter(Boolean))) as string[]
     : [];
+
+  const sizeAvailable = (size: string) =>
+    currentVariants.some((v: any) => {
+      const node = v.node ?? v;
+      const matches = node?.selectedOptions?.find((o: any) => o.name === 'Size')?.value === size;
+      return matches && node.available !== false && node.availableForSale !== false;
+    });
+  // Sold out only when the data says every variant is unavailable.
+  const allSoldOut = currentVariants.length > 0 && sizeOptions.length > 0 && sizeOptions.every((s) => !sizeAvailable(s));
+  const wasPrice = compareAtPrice(Number(product.price), product.originalPrice);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const sizeLabelId = useId();
+  useModalDialog(dialogRef, { onClose });
 
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -71,11 +90,11 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
 
   const handleAddToCart = async () => {
     if (!selectedSize) {
-      setError("Please select size");
+      setError("Please choose a size.");
       return;
     }
     if (colorVariants.length > 0 && !selectedColor) {
-      setError("Please select color");
+      setError("Please choose a colour.");
       return;
     }
     setError("");
@@ -121,14 +140,16 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
       onClose();
     } catch (err) {
       console.error(err);
-      setError("Failed to add to cart");
+      setError("We couldn't add this to your bag. Please try again.");
     } finally {
       setAdding(false);
     }
   };
 
   return (
-    <div 
+    <div
+      // Clicking the dimmed area outside the panel closes the quick view.
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{
         position: "fixed",
         top: 0, left: 0, right: 0, bottom: 0,
@@ -139,10 +160,15 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
         justifyContent: "center",
         padding: "1rem"
       }}
-      onClick={onClose}
     >
-      <div 
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         style={{
+          outline: "none",
           backgroundColor: "#FFFFFF",
           borderRadius: "8px",
           width: "100%",
@@ -153,10 +179,11 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
           maxHeight: "90vh",
           boxShadow: "0 20px 40px rgba(0,0,0,0.2)"
         }}
-        onClick={e => e.stopPropagation()}
       >
-        <button 
+        <button
+          type="button"
           onClick={onClose}
+          aria-label="Close quick view"
           className="hover:bg-gray-200 transition-colors"
           style={{
             position: "absolute",
@@ -165,8 +192,8 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
             background: "#F5F5F5",
             border: "none",
             borderRadius: "50%",
-            width: "32px",
-            height: "32px",
+            width: "40px",
+            height: "40px",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -188,8 +215,10 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
            {availableImages.length > 1 && (
              <>
                <button 
+                 type="button"
+                 aria-label="Previous image"
                  onClick={prevImage}
-                 className="opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/90"
+                 className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-white/90"
                  style={{
                    position: "absolute", top: "50%", left: "16px", transform: "translateY(-50%)",
                    width: "40px", height: "40px", borderRadius: "50%",
@@ -200,8 +229,10 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
                  <ChevronLeft size={24} color="#1E1E1E" />
                </button>
                <button 
+                 type="button"
+                 aria-label="Next image"
                  onClick={handleNextImage}
-                 className="opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/90"
+                 className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-white/90"
                  style={{
                    position: "absolute", top: "50%", right: "16px", transform: "translateY(-50%)",
                    width: "40px", height: "40px", borderRadius: "50%",
@@ -228,11 +259,13 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
            {availableImages.length > 1 && (
              <>
                <button 
+                 type="button"
+                 aria-label="Previous image"
                  onClick={prevImage}
-                 className="opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/90"
+                 className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-white/90"
                  style={{
                    position: "absolute", top: "50%", left: "8px", transform: "translateY(-50%)",
-                   width: "32px", height: "32px", borderRadius: "50%",
+                   width: "40px", height: "40px", borderRadius: "50%",
                    backgroundColor: "rgba(255,255,255,0.7)", border: "none",
                    display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5
                  }}
@@ -240,11 +273,13 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
                  <ChevronLeft size={20} color="#1E1E1E" />
                </button>
                <button 
+                 type="button"
+                 aria-label="Next image"
                  onClick={handleNextImage}
-                 className="opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/90"
+                 className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-white/90"
                  style={{
                    position: "absolute", top: "50%", right: "8px", transform: "translateY(-50%)",
-                   width: "32px", height: "32px", borderRadius: "50%",
+                   width: "40px", height: "40px", borderRadius: "50%",
                    backgroundColor: "rgba(255,255,255,0.7)", border: "none",
                    display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5
                  }}
@@ -255,16 +290,17 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
            )}
           </div>
 
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.5rem", fontWeight: 600, color: "#1E1E1E", margin: "0 0 0.5rem" }}>
+          <h2 id={titleId} style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.5rem", fontWeight: 600, color: "#1E1E1E", margin: "0 0 0.5rem", paddingRight: "2.5rem" }}>
             {product.name}
           </h2>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.5rem" }}>
             <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "1.125rem", fontWeight: 600, color: "#1E1E1E" }}>
-              ₹{product.price}
+              {formatINR(product.price)}
             </span>
-            {product.originalPrice && product.originalPrice > product.price && (
-              <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.9rem", color: "rgba(30,30,30,0.4)", textDecoration: "line-through" }}>
-                ₹{product.originalPrice}
+            {wasPrice && (
+              <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.9rem", color: "rgba(30,30,30,0.7)", textDecoration: "line-through" }}>
+                <span className="sr-only">Was </span>
+                {formatINR(wasPrice)}
               </span>
             )}
           </div>
@@ -272,19 +308,22 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
           {colorVariants.length > 0 && (
             <div style={{ marginBottom: "1.5rem" }}>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.05em", color: "#1E1E1E", marginBottom: "0.75rem", textTransform: "uppercase" }}>
-                Color
+                Colour: <span style={{ fontWeight: 400, textTransform: "none", color: "rgba(30,30,30,0.75)" }}>{selectedColor}</span>
               </div>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                 {colorVariants.map((v: any) => (
                   <button
                     key={v.id}
+                    type="button"
+                    aria-label={v.colorName}
+                    aria-pressed={selectedColor === v.colorName}
                     onClick={() => setSelectedColor(v.colorName)}
                     onMouseEnter={() => setHoveredColorOption(v.colorName)}
                     onMouseLeave={() => setHoveredColorOption(null)}
                     className="hover:scale-110 transition-transform"
                     style={{
-                      width: "28px",
-                      height: "28px",
+                      width: "32px",
+                      height: "32px",
                       borderRadius: "50%",
                       backgroundColor: v.colorHex.toLowerCase(),
                       border: isWhite(v.colorHex) ? "1px solid rgba(0,0,0,0.2)" : "none",
@@ -301,24 +340,33 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
           )}
 
           <div style={{ marginBottom: "2rem" }}>
-            <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.05em", color: "#1E1E1E", marginBottom: "0.75rem", textTransform: "uppercase" }}>
-              Size: <span style={{ fontWeight: 400, color: "rgba(30,30,30,0.6)", textTransform: "none" }}>{selectedSize ? selectedSize.split(" ")[0] : ""}</span>
+            <div id={sizeLabelId} style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.05em", color: "#1E1E1E", marginBottom: "0.75rem", textTransform: "uppercase" }}>
+              Size: <span style={{ fontWeight: 400, color: "rgba(30,30,30,0.75)", textTransform: "none" }}>{selectedSize ? selectedSize.split(" ")[0] : ""}</span>
             </div>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              {sizeOptions.map((s) => (
+            <div role="group" aria-labelledby={sizeLabelId} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {sizeOptions.map((s) => {
+                const available = sizeAvailable(s);
+                return (
                 <button
                   key={s}
-                  onClick={() => setSelectedSize(s)}
+                  type="button"
+                  aria-pressed={selectedSize === s}
+                  disabled={!available}
+                  aria-label={available ? s : `${s}, sold out`}
+                  onClick={() => { setSelectedSize(s); setError(""); }}
                   className="hover:bg-gray-100 transition-colors"
                   style={{
                     padding: "0.5rem 0.25rem",
+                    minHeight: "40px",
+                    textDecoration: available ? "none" : "line-through",
+                    opacity: available ? 1 : 0.55,
                     border: selectedSize === s ? "1px solid #1E1E1E" : "1px solid rgba(0,0,0,0.2)",
                     backgroundColor: selectedSize === s ? "#f9f9f9" : "#FFFFFF",
                     color: selectedSize === s ? "#1E1E1E" : "rgba(30,30,30,0.7)",
                     fontFamily: "'Montserrat', sans-serif",
                     fontSize: "0.75rem",
                     fontWeight: 500,
-                    cursor: "pointer",
+                    cursor: available ? "pointer" : "not-allowed",
                     flex: "1 1 30%",
                     textAlign: "center",
                     borderRadius: "2px"
@@ -326,38 +374,44 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
                 >
                   {s}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
           
           
           <div style={{ marginTop: "auto" }}>
             {error && (
-              <div style={{ color: "#D32F2F", fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", marginBottom: "0.5rem" }}>
+              <div role="alert" style={{ color: "#B91C1C", fontFamily: "'Montserrat', sans-serif", fontSize: "0.8rem", marginBottom: "0.5rem" }}>
                 {error}
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
               <div style={{ display: "flex", alignItems: "center", border: "1px solid rgba(0,0,0,0.2)", borderRadius: "4px" }}>
-                <button 
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
                   className="hover:bg-gray-100 transition-colors"
                   style={{ padding: "0.5rem 0.75rem", background: "none", border: "none", cursor: "pointer", color: "#1E1E1E" }}
                 >-</button>
-                <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem", width: "24px", textAlign: "center" }}>{quantity}</span>
-                <button 
-                  onClick={() => setQuantity(quantity + 1)}
+                <span aria-live="polite" aria-label={`Quantity ${quantity}`} style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem", width: "24px", textAlign: "center" }}>{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity(Math.min(10, quantity + 1))}
                   className="hover:bg-gray-100 transition-colors"
                   style={{ padding: "0.5rem 0.75rem", background: "none", border: "none", cursor: "pointer", color: "#1E1E1E" }}
                 >+</button>
               </div>
               <button
+                type="button"
                 onClick={handleAddToCart}
-                disabled={adding}
+                disabled={adding || allSoldOut}
                 className="hover:opacity-80 transition-opacity"
                 style={{
                   flex: 1,
-                  backgroundColor: "#C6BAA8",
+                  backgroundColor: "#6B4E37",
                   color: "#FFFFFF",
                   border: "none",
                   padding: "0.75rem 1rem",
@@ -367,16 +421,17 @@ export default function QuickViewModal({ product, onClose }: { product: any, onC
                   textTransform: "uppercase",
                   letterSpacing: "0.05em",
                   borderRadius: "4px",
-                  cursor: adding ? "not-allowed" : "pointer",
+                  minHeight: "44px",
+                  cursor: adding || allSoldOut ? "not-allowed" : "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   gap: "8px",
-                  opacity: adding ? 0.7 : 1
+                  opacity: adding || allSoldOut ? 0.6 : 1
                 }}
               >
-                <ShoppingCart size={16} />
-                ADD TO CART
+                <ShoppingCart size={16} aria-hidden="true" />
+                {allSoldOut ? "Sold out" : adding ? "Adding…" : "Add to bag"}
               </button>
             </div>
           </div>

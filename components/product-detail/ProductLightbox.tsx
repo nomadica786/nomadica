@@ -1,185 +1,146 @@
 "use client";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { getShopifyImageUrl } from "@/lib/images/shopifyImage";
+import { useDialog } from "./useDialog";
 
 interface ProductLightboxProps {
-  lightboxImages: string[];
-  lightboxVariantIndex: number;
-  activeDisplayImage: string;
+  images: string[];
+  index: number;
+  setIndex: (index: number) => void;
   productName: string;
-  handleCloseLightbox: () => void;
-  handlePrevLightbox: () => void;
-  handleNextLightbox: () => void;
+  onClose: () => void;
 }
 
-export function ProductLightbox({
-  lightboxImages,
-  lightboxVariantIndex,
-  activeDisplayImage,
-  productName,
-  handleCloseLightbox,
-  handlePrevLightbox,
-  handleNextLightbox,
-}: ProductLightboxProps) {
-  return (
+/**
+ * Full-screen photo viewer: a modal dialog with keyboard arrows, swipe, tap-to-zoom and
+ * pinch-zoom (the browser's own), focus trap, Escape and focus return.
+ */
+export function ProductLightbox({ images, index, setIndex, productName, onClose }: ProductLightboxProps) {
+  const ref = useDialog<HTMLDivElement>(true, onClose);
+  const titleId = useId();
+  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const count = images.length;
+  const go = (delta: number) => {
+    if (count < 2) return;
+    setZoom(null);
+    setIndex((index + delta + count) % count);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") go(-1);
+      if (e.key === "ArrowRight") go(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const roundButton = (side: "left" | "right") => ({
+    position: "absolute" as const,
+    [side]: "16px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    width: 52,
+    height: 52,
+    borderRadius: "50%",
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    border: "none",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    zIndex: 2,
+  });
+
+  if (typeof document === "undefined") return null;
+  const src = images[index];
+
+  return createPortal(
     <div
-      onClick={() => handleCloseLightbox()}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9999,
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        backdropFilter: "blur(6px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "1.5rem",
-      }}
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      onClick={onClose}
+      style={{ position: "fixed", inset: 0, zIndex: 10000, backgroundColor: "rgba(0, 0, 0, 0.9)", display: "flex", alignItems: "center", justifyContent: "center", outline: "none" }}
     >
-      {/* Close (Cross) Icon in Top Right */}
+      <h2 id={titleId} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+        {productName}: photo {index + 1} of {count}
+      </h2>
       <button
+        type="button"
         onClick={(e) => {
           e.stopPropagation();
-          handleCloseLightbox();
+          onClose();
         }}
-        aria-label="Close image popup"
-        style={{
-          position: "absolute",
-          top: "24px",
-          right: "24px",
-          width: "48px",
-          height: "48px",
-          borderRadius: "50%",
-          backgroundColor: "rgba(255, 255, 255, 0.12)",
-          border: "none",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          color: "#FFFFFF",
-          zIndex: 10001,
-          transition: "background-color 0.2s ease, transform 0.2s ease",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.25)";
-          (e.currentTarget as HTMLElement).style.transform = "scale(1.08)";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.12)";
-          (e.currentTarget as HTMLElement).style.transform = "scale(1)";
-        }}
+        aria-label="Close photos"
+        data-autofocus
+        className="lightbox-focus"
+        style={{ position: "absolute", top: 16, right: 16, width: 48, height: 48, borderRadius: "50%", backgroundColor: "rgba(255, 255, 255, 0.9)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 3 }}
       >
-        <X size={28} color="#FFFFFF" strokeWidth={2.5} />
+        <X size={26} color="#1E1E1E" aria-hidden="true" />
       </button>
 
-      {/* Chevron Previous Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handlePrevLightbox();
-        }}
-        aria-label="Previous color variant"
-        style={{
-          position: "absolute",
-          left: "24px",
-          top: "50%",
-          transform: "translateY(-50%)",
-          width: "52px",
-          height: "52px",
-          borderRadius: "50%",
-          backgroundColor: "rgba(255, 255, 255, 0.15)",
-          border: "1px solid rgba(255, 255, 255, 0.25)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          color: "#FFFFFF",
-          zIndex: 10001,
-          backdropFilter: "blur(8px)",
-          transition: "background-color 0.2s ease, transform 0.2s ease",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.3)";
-          (e.currentTarget as HTMLElement).style.transform = "translateY(-50%) scale(1.08)";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.15)";
-          (e.currentTarget as HTMLElement).style.transform = "translateY(-50%) scale(1)";
-        }}
-      >
-        <ChevronLeft size={36} color="#FFFFFF" strokeWidth={2.5} />
-      </button>
+      {count > 1 && (
+        <>
+          <button type="button" className="lightbox-focus" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous photo" style={roundButton("left")}>
+            <ChevronLeft size={30} color="#1E1E1E" aria-hidden="true" />
+          </button>
+          <button type="button" className="lightbox-focus" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next photo" style={roundButton("right")}>
+            <ChevronRight size={30} color="#1E1E1E" aria-hidden="true" />
+          </button>
+          <p aria-hidden="true" style={{ position: "absolute", bottom: 16, left: 0, right: 0, textAlign: "center", color: "#FFFFFF", fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem", margin: 0 }}>
+            {index + 1} / {count}
+          </p>
+        </>
+      )}
 
-      {/* Chevron Next Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handleNextLightbox();
-        }}
-        aria-label="Next color variant"
-        style={{
-          position: "absolute",
-          right: "24px",
-          top: "50%",
-          transform: "translateY(-50%)",
-          width: "52px",
-          height: "52px",
-          borderRadius: "50%",
-          backgroundColor: "rgba(255, 255, 255, 0.15)",
-          border: "1px solid rgba(255, 255, 255, 0.25)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          color: "#FFFFFF",
-          zIndex: 10001,
-          backdropFilter: "blur(8px)",
-          transition: "background-color 0.2s ease, transform 0.2s ease",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.3)";
-          (e.currentTarget as HTMLElement).style.transform = "translateY(-50%) scale(1.08)";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(255, 255, 255, 0.15)";
-          (e.currentTarget as HTMLElement).style.transform = "translateY(-50%) scale(1)";
-        }}
-      >
-        <ChevronRight size={36} color="#FFFFFF" strokeWidth={2.5} />
-      </button>
-
-      {/* Center Content Container: Occupies the whole space */}
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{
-          position: "relative",
-          maxWidth: "92vw",
-          maxHeight: "92vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          userSelect: "none",
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          touchStart.current = e.touches.length === 1 && !zoom ? { x: t.clientX, y: t.clientY } : null;
         }}
+        onTouchEnd={(e) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          if (!start) return;
+          const t = e.changedTouches[0];
+          const dx = t.clientX - start.x;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.clientY - start.y)) go(dx < 0 ? 1 : -1);
+        }}
+        style={{ maxWidth: "94vw", maxHeight: "88vh", overflow: zoom ? "auto" : "hidden", touchAction: "pinch-zoom", display: "flex", alignItems: "center", justifyContent: "center" }}
       >
-        <img
-          key={lightboxImages[lightboxVariantIndex] || activeDisplayImage}
-          src={getShopifyImageUrl(
-            lightboxImages[lightboxVariantIndex] || activeDisplayImage,
-            1600
-          )}
-          alt={productName}
-          style={{
-            maxHeight: "90vh",
-            maxWidth: "90vw",
-            width: "auto",
-            height: "auto",
-            objectFit: "contain",
-            borderRadius: "8px",
-            boxShadow: "0 25px 60px rgba(0, 0, 0, 0.7)",
-            display: "block",
-          }}
-        />
+        {src && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={src}
+            src={getShopifyImageUrl(src, 1600)}
+            alt={`${productName}, photo ${index + 1} of ${count}`}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setZoom(zoom ? null : { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 });
+            }}
+            style={{
+              maxHeight: "88vh",
+              maxWidth: "94vw",
+              objectFit: "contain",
+              borderRadius: 8,
+              display: "block",
+              cursor: zoom ? "zoom-out" : "zoom-in",
+              transform: zoom ? "scale(2)" : "none",
+              transformOrigin: zoom ? `${zoom.x}% ${zoom.y}%` : "center",
+              transition: "transform 0.25s ease",
+            }}
+          />
+        )}
       </div>
-    </div>
+      <style>{`.lightbox-focus:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px;}`}</style>
+    </div>,
+    document.body,
   );
 }

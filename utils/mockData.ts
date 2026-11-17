@@ -199,14 +199,10 @@ export function formatProductGraphQL(product: MockProduct) {
     category: product.category,
     productType: product.productType || product.category || "Tops",
     collections: {
-      edges: [
-        {
-          node: {
-            title: product.category,
-            handle: product.category.toLowerCase().replace(/\s+/g, '-')
-          }
-        }
-      ]
+      // The sample collections this product is in (so breadcrumbs link to real pages).
+      edges: MOCK_COLLECTIONS.filter((c) => c.productIds?.includes(product.id)).map((c) => ({
+        node: { title: c.title, handle: c.handle }
+      }))
     },
     badge: product.badge,
     rating: product.rating,
@@ -244,7 +240,7 @@ export function formatProductGraphQL(product: MockProduct) {
 
 export function formatCollectionGraphQL(collection: MockCollection) {
   const collectionProducts = MOCK_PRODUCTS.filter(
-    (p) => p.category.toLowerCase() === collection.title.toLowerCase()
+    (p) => collection.productIds?.includes(p.id) || p.category.toLowerCase() === collection.title.toLowerCase()
   );
 
   return {
@@ -269,6 +265,8 @@ export interface MockCollection {
   handle: string;
   description: string;
   image: string;
+  /** Sample products in this collection. */
+  productIds?: string[];
 }
 
 export const MOCK_COLLECTIONS: MockCollection[] = [
@@ -276,6 +274,7 @@ export const MOCK_COLLECTIONS: MockCollection[] = [
     id: "c1",
     title: "Adventure and Trekking Collection",
     handle: "adventure-and-trekking-collection",
+    productIds: ["2", "3", "6"],
     description: "Built for elevation, rugged terrain, and the spirit of exploration.",
     image: "https://images.unsplash.com/photo-1594938298603-c8148c4b4266?w=800&q=80",
   },
@@ -283,6 +282,7 @@ export const MOCK_COLLECTIONS: MockCollection[] = [
     id: "c2",
     title: "Beach Vibes Collection",
     handle: "beach-vibes-collection",
+    productIds: ["1", "5", "9"],
     description: "Sun-drenched coastal ease, relaxed fits, and breathable fabrics.",
     image: "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=800&q=80",
   },
@@ -290,6 +290,7 @@ export const MOCK_COLLECTIONS: MockCollection[] = [
     id: "c3",
     title: "Destination Collection",
     handle: "destination-collection",
+    productIds: ["4", "7"],
     description: "Iconic destinations translated into wearable keepsakes.",
     image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&q=80",
   },
@@ -297,6 +298,7 @@ export const MOCK_COLLECTIONS: MockCollection[] = [
     id: "c4",
     title: "Travel Quotes Collection",
     handle: "travel-quotes-collection",
+    productIds: ["5", "8"],
     description: "Words for the wanderer, statements for the curious traveler.",
     image: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=800&q=80",
   },
@@ -304,6 +306,7 @@ export const MOCK_COLLECTIONS: MockCollection[] = [
     id: "c5",
     title: "Wildlife and Safari Collection",
     handle: "wildlife-and-safari-collection",
+    productIds: ["3", "6", "8"],
     description: "Inspired by untamed wilderness and safari expeditions.",
     image: "https://images.unsplash.com/photo-1516426122078-c23e76319801?w=800&q=80",
   }

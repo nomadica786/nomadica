@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // app/api/customers/addresses/route.ts
 //
 // The signed-in customer's own saved addresses. Uses only the customer's Storefront
@@ -7,6 +8,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { ShopifyStorefrontClient } from '@/lib/shopify/client';
 import { devSamplesEnabled } from '@/lib/devMocks';
 import { MOCK_ADDRESSES } from '@/utils/mockData';
+import { isValidPin, normalizeIndianMobile } from '@/app/account/_lib/validation';
 
 const DEV_ADDRESSES_COOKIE = 'mock_addresses';
 
@@ -23,7 +25,7 @@ function mapAddress(node: any, defaultId?: string) {
   return {
     id: node.id,
     label: 'Address',
-    name: `${node.firstName || ''} ${node.lastName || ''}`.trim() || 'Traveler',
+    name: `${node.firstName || ''} ${node.lastName || ''}`.trim(),
     address1: node.address1,
     address2: node.address2,
     city: node.city,
@@ -47,8 +49,20 @@ function toMailingAddress(body: any) {
     province: str(body.province, 100),
     country: str(body.country, 100) || 'India',
     zip: str(body.zip, 20),
-    phone: str(body.phone, 20) || undefined,
+    phone: normalizeIndianMobile(str(body.phone, 20)) || str(body.phone, 20) || undefined,
   };
+}
+
+/** A customer-facing problem with the address, or null when it can be saved. */
+function addressProblem(body: any): string | null {
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  if (!str(body.name)) return 'Please enter the full name for this address.';
+  if (!str(body.address1)) return 'Please enter the house number, building and street.';
+  if (!str(body.city)) return 'Please enter the city.';
+  if (!str(body.province)) return 'Please choose the state.';
+  if (!isValidPin(str(body.zip))) return 'Please enter a valid 6-digit PIN code.';
+  if (!normalizeIndianMobile(str(body.phone))) return 'Please enter a 10-digit Indian mobile number so the courier can reach you.';
+  return null;
 }
 
 async function listAddresses(token: string) {
@@ -99,7 +113,7 @@ function writeDevAddresses(cookieStore: Awaited<ReturnType<typeof cookies>>, lis
 const unauthenticated = () => NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 const failed = (what: string, error: unknown) => {
   console.error(`[addresses] ${what} failed:`, error instanceof Error ? error.message : error);
-  return NextResponse.json({ error: `Failed to ${what} address` }, { status: 502 });
+  return NextResponse.json({ error: `We couldn't ${what} this address right now. Please try again.` }, { status: 502 });
 };
 
 export async function GET() {
@@ -120,6 +134,8 @@ export async function POST(request: NextRequest) {
   const { cookieStore, token } = await context();
   if (!token) return unauthenticated();
   const body = await request.json().catch(() => ({}));
+  const problem = addressProblem(body);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   if (devSamplesEnabled()) {
     const list = readDevAddresses(cookieStore);
@@ -162,16 +178,33 @@ export async function PUT(request: NextRequest) {
   if (!token) return unauthenticated();
   const body = await request.json().catch(() => ({}));
   if (typeof body.id !== 'string') return NextResponse.json({ error: 'Missing address id' }, { status: 400 });
+  // "Set as default" sends only the id and the flag; full edits are checked.
+  const defaultOnly = body.defaultOnly === true;
+  if (!defaultOnly) {
+    const problem = addressProblem(body);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
 
   if (devSamplesEnabled()) {
     const list = readDevAddresses(cookieStore);
     const idx = list.findIndex((a: any) => a.id === body.id);
     if (idx !== -1) {
       if (body.default) list.forEach((a: any) => (a.default = false));
-      list[idx] = { ...list[idx], ...toMailingAddress(body), name: body.name || list[idx].name, default: !!body.default };
+      list[idx] = defaultOnly
+        ? { ...list[idx], default: true }
+        : { ...list[idx], ...toMailingAddress(body), name: body.name || list[idx].name, default: !!body.default };
       writeDevAddresses(cookieStore, list);
     }
     return NextResponse.json({ success: true });
+  }
+
+  if (defaultOnly) {
+    try {
+      await setDefault(token, body.id);
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      return failed('update', error);
+    }
   }
 
   try {

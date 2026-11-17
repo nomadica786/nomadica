@@ -1,10 +1,19 @@
-"use client";
 import Link from "next/link";
 import Image from "next/image";
 
 export function AboutSection() {
   return (
-    <section style={{ backgroundColor: "#F5F3F0", padding: "clamp(2rem, 1vw, 6rem) 1.5rem" }}>
+    <section aria-labelledby="home-about-title" style={{ backgroundColor: "#F5F3F0", padding: "clamp(2rem, 5vw, 5rem) 1.5rem" }}>
+      <style>{`
+        .about-feature { display: flex; flex-direction: column; gap: 0.25rem; }
+        .about-feature > span:first-child { flex: none; }
+        @media (min-width: 640px) {
+          .about-feature { flex-direction: row; align-items: flex-start; gap: 1.5rem; }
+          .about-feature > span:first-child { flex: 0 0 160px; }
+        }
+        .about-cta { background-color: #6B4E37; transition: background-color 0.3s ease; }
+        .about-cta:hover { background-color: #553D2B; }
+      `}</style>
       <div
         className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center"
         style={{
@@ -24,17 +33,17 @@ export function AboutSection() {
         >
           <Image
             src="/About-us.jpg"
-            alt="About Nomadica"
+            alt=""
             fill
-            sizes="(max-width: 768px) 80vw, 40vw"
+            sizes="(max-width: 768px) 100vw, 45vw"
             style={{ objectFit: "cover" }}
-            priority
           />
         </div>
 
         {/* Right Column: Content */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           <h2
+            id="home-about-title"
             style={{
               fontFamily: "'Playfair Display', sans-serif",
               fontSize: "clamp(2rem, 3.5vw, 2.5rem)",
@@ -70,24 +79,25 @@ export function AboutSection() {
               marginBottom: "0.5rem",
             }}
           >
-            We believe in quality over quantity, sustainability over fast fashion, and designs that tell stories.
+            We believe in quality over quantity,{" "}
+            <Link href="/brand/sustainability" style={{ color: "#6B4E37", textDecoration: "underline", textUnderlineOffset: "3px" }}>
+              sustainability over fast fashion
+            </Link>
+            , and designs that tell stories.
           </p>
 
           {/* List Features */}
           <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", marginBottom: "1rem" }}>
             {/* Item 1 */}
             <div
+              className="about-feature"
               style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "1.5rem",
                 paddingLeft: "1rem",
                 borderLeft: "2px solid #c4a77d",
               }}
             >
               <span
                 style={{
-                  flex: "0 0 155px",
                   fontFamily: "'Playfair Display', serif",
                   fontSize: "1.2rem",
                   fontWeight: 600,
@@ -101,7 +111,7 @@ export function AboutSection() {
                 style={{
                   fontFamily: "'Montserrat', sans-serif",
                   fontSize: "0.9rem",
-                  color: "rgba(30, 30, 30, 0.6)",
+                  color: "rgba(30, 30, 30, 0.75)",
                   lineHeight: 1.4,
                 }}
               >
@@ -111,17 +121,14 @@ export function AboutSection() {
 
             {/* Item 2 */}
             <div
+              className="about-feature"
               style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "1.5rem",
                 paddingLeft: "1rem",
                 borderLeft: "2px solid #c4a77d",
               }}
             >
               <span
                 style={{
-                  flex: "0 0 160px",
                   fontFamily: "'Playfair Display', serif",
                   fontSize: "1.2rem",
                   fontWeight: 600,
@@ -135,7 +142,7 @@ export function AboutSection() {
                 style={{
                   fontFamily: "'Montserrat', sans-serif",
                   fontSize: "0.9rem",
-                  color: "rgba(30, 30, 30, 0.6)",
+                  color: "rgba(30, 30, 30, 0.75)",
                   lineHeight: 1.4,
                 }}
               >
@@ -145,26 +152,24 @@ export function AboutSection() {
           </div>
 
           <div>
-            <Link href="/brand/about" style={{ textDecoration: "none" }}>
-              <button
-                style={{
-                  backgroundColor: "#c4a77d",
-                  color: "#FFFFFF",
-                  border: "none",
-                  borderRadius: "4px",
-                  padding: "0.85rem 2rem",
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontSize: "0.8rem",
-                  fontWeight: 600,
-                  letterSpacing: "0.08em",
-                  cursor: "pointer",
-                  transition: "background-color 0.3s ease",
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#b0936b"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#c4a77d"; }}
-              >
-                LEARN MORE ABOUT US
-              </button>
+            <Link
+              href="/brand/about"
+              className="about-cta"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: "44px",
+                color: "#FFFFFF",
+                textDecoration: "none",
+                borderRadius: "4px",
+                padding: "0.85rem 2rem",
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: "0.8125rem",
+                fontWeight: 600,
+                letterSpacing: "0.08em",
+              }}
+            >
+              LEARN MORE ABOUT US
             </Link>
           </div>
         </div>

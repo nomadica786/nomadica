@@ -3,6 +3,7 @@
 // Rules for customers cancelling their own orders. Shared by the server (which
 // enforces them) and the My Orders page (which shows the Cancel order button).
 // No server-only imports here.
+import { POLICY, SITE } from '@/lib/site';
 
 /** Reasons a customer can pick. The value is stored on the Shopify order's staff note. */
 export const CANCEL_REASONS = [
@@ -50,12 +51,45 @@ export function cancelledMessage(result: CancelResult): string {
   const base = `Order ${result.orderNumber} has been cancelled.`;
   switch (result.refund) {
     case 'started':
-      return `${base} Your refund${result.refundAmount ? ` of ${rupees(result.refundAmount)}` : ''} has been started and usually reaches your original payment method within 5–7 working days.`;
+      return `${base} Your refund${result.refundAmount ? ` of ${rupees(result.refundAmount)}` : ''} has been started and usually reaches your original payment method within ${POLICY.refundDays} working days.`;
     case 'already_refunded':
       return `${base} Your payment has already been refunded.`;
     case 'manual':
-      return `${base} We couldn't start your refund automatically. Please email support@nomadica.in with your order number and we will refund you in full.`;
+      return `${base} We couldn't start your refund automatically. Please email ${SITE.supportEmail} with your order number and we will refund you in full.`;
     default:
       return base;
+  }
+}
+
+/** Result of cancelling one item (or some of its quantity) from an order. */
+export interface ItemCancelResult extends CancelResult {
+  itemTitle: string;
+  /** How many of the item were cancelled. */
+  quantity: number;
+  /** How many of the item are still on the order. */
+  remainingQuantity: number;
+  /** True when that was the last item, so the whole order was cancelled. */
+  orderCancelled: boolean;
+}
+
+/** The message shown to the customer after cancelling an item. */
+export function itemCancelledMessage(result: ItemCancelResult): string {
+  if (result.orderCancelled) {
+    return cancelledMessage(result).replace(
+      'has been cancelled.',
+      'has been cancelled, as that was the last item in it.'
+    );
+  }
+  const base =
+    result.remainingQuantity > 0
+      ? `Order ${result.orderNumber} now has ${result.remainingQuantity} × ${result.itemTitle} (was ${result.remainingQuantity + result.quantity}).`
+      : `${result.itemTitle} has been removed from order ${result.orderNumber}.`;
+  switch (result.refund) {
+    case 'started':
+      return `${base} Your refund${result.refundAmount ? ` of ${rupees(result.refundAmount)}` : ''} has been started and usually reaches your original payment method within ${POLICY.refundDays} working days.`;
+    case 'manual':
+      return `${base} We couldn't start your refund automatically. Please email ${SITE.supportEmail} with your order number and we will refund you for this item.`;
+    default:
+      return `${base} The rest of your order is unchanged.`;
   }
 }

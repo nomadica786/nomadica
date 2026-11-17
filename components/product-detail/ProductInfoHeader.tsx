@@ -1,93 +1,72 @@
 import Link from "next/link";
+import { formatINR } from "@/lib/pricing";
 import type { ProductDetails } from "./productDetailUtils";
+import { COLORS, FONTS, RADIUS } from "@/components/shop/tokens";
 
 interface ProductInfoHeaderProps {
   product: ProductDetails;
-  markupPrice: number;
-  markupDiscount: number;
+  /** Price of the selected size (or the first variant until a size is chosen). */
+  price: number;
+  /** Shopify compare-at price, only when it is higher than the price. */
+  markupPrice?: number;
+  markupDiscount?: number;
 }
 
-export function ProductInfoHeader({ product, markupPrice, markupDiscount }: ProductInfoHeaderProps) {
+export function ProductInfoHeader({ product, price, markupPrice, markupDiscount }: ProductInfoHeaderProps) {
+  const crumbs: Array<{ label: string; href?: string }> = [
+    { label: "Home", href: "/" },
+    { label: "Shop", href: "/shop" },
+    ...(product.collection ? [{ label: product.collection.title, href: `/collections/${encodeURIComponent(product.collection.handle)}` }] : []),
+    { label: product.name },
+  ];
+
   return (
     <>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-          {["Home", "Shop", product.name].map((crumb, i, arr) => (
-            <span key={crumb} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Link
-                href={i === 0 ? "/" : i === 1 ? "/shop" : "#"}
-                style={{
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontSize: "0.8125rem",
-                  color: i === arr.length - 1 ? "#1E1E1E" : "rgba(30,30,30,0.5)",
-                  textDecoration: "none",
-                  fontWeight: i === arr.length - 1 ? 500 : 400,
-                }}
-              >
-                {crumb}
-              </Link>
-              {i < arr.length - 1 && (
-                <span style={{ color: "rgba(30,30,30,0.3)", fontSize: "0.75rem" }}>/</span>
+      <nav aria-label="Breadcrumb" style={{ marginBottom: "1.25rem" }}>
+        <ol style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", listStyle: "none", padding: 0, margin: 0 }}>
+          {crumbs.map((crumb, i) => (
+            <li key={`${crumb.label}-${i}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontFamily: FONTS.sans, fontSize: "0.8125rem" }}>
+              {crumb.href ? (
+                <Link href={crumb.href} className="pd-focus" style={{ color: COLORS.muted, textDecoration: "none" }}>
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span aria-current="page" style={{ color: COLORS.charcoal, fontWeight: 500 }}>
+                  {crumb.label}
+                </span>
               )}
-            </span>
+              {i < crumbs.length - 1 && (
+                <span aria-hidden="true" style={{ color: COLORS.muted, fontSize: "0.75rem" }}>
+                  /
+                </span>
+              )}
+            </li>
           ))}
-        </div>
-      </div>
+        </ol>
+      </nav>
 
-      {/* Product Title */}
-      <h1
-        style={{
-          fontFamily: "'Playfair Display', sans-serif",
-          fontSize: "clamp(2rem, 3.2vw, 2.75rem)",
-          fontWeight: 600,
-          color: "#1E1E1E",
-          letterSpacing: "-0.01em",
-          marginBottom: "0.75rem",
-          lineHeight: 1.15,
-        }}
-      >
+      <h1 style={{ fontFamily: FONTS.serif, fontSize: "clamp(1.75rem, 3.2vw, 2.75rem)", fontWeight: 600, color: COLORS.charcoal, letterSpacing: "-0.01em", marginBottom: "0.75rem", lineHeight: 1.15 }}>
         {product.name}
       </h1>
 
-      {/* Price */}
-      <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", marginBottom: "0.25rem" }}>
-        <span
-          style={{
-            fontFamily: "'Montserrat', sans-serif",
-            fontSize: "1.75rem",
-            fontWeight: 700,
-            color: "#1E1E1E",
-          }}
-        >
-          ₹{product.price.toLocaleString("en-IN")}
+      <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", marginBottom: "0.25rem", flexWrap: "wrap" }}>
+        <span style={{ fontFamily: FONTS.sans, fontSize: "1.75rem", fontWeight: 700, color: COLORS.charcoal }}>
+          {formatINR(price)}
         </span>
-        <span
-          style={{
-            fontFamily: "'Montserrat', sans-serif",
-            fontSize: "1.125rem",
-            color: "rgba(30,30,30,0.35)",
-            textDecoration: "line-through",
-          }}
-        >
-          ₹{markupPrice.toLocaleString("en-IN")}
-        </span>
-        <span
-          style={{
-            backgroundColor: "#1C3F30",
-            color: "#FFFFFF",
-            padding: "0.25rem 0.625rem",
-            fontFamily: "'Montserrat', sans-serif",
-            fontSize: "0.75rem",
-            fontWeight: 700,
-            borderRadius: "3px",
-          }}
-        >
-          {markupDiscount}% OFF
-        </span>
+        {markupPrice && (
+          <>
+            <span style={{ fontFamily: FONTS.sans, fontSize: "1.125rem", color: COLORS.muted, textDecoration: "line-through" }}>
+              <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Was </span>
+              {formatINR(markupPrice)}
+            </span>
+            <span style={{ backgroundColor: COLORS.sale, color: "#FFFFFF", padding: "0.25rem 0.625rem", fontFamily: FONTS.sans, fontSize: "0.75rem", fontWeight: 700, borderRadius: RADIUS.control }}>
+              {markupDiscount ? `${markupDiscount}% OFF` : "SALE"}
+            </span>
+          </>
+        )}
       </div>
-      <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", color: "rgba(30,30,30,0.45)", margin: "0 0 2.25rem 0" }}>
-        Taxes Included
+      <p style={{ fontFamily: FONTS.sans, fontSize: "0.75rem", color: COLORS.muted, margin: "0 0 2rem 0" }}>
+        Taxes included
       </p>
     </>
   );

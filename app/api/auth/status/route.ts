@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       isAuthenticated: true,
       token: customerAccessToken,
-      user: { firstName: email.split('@')[0], lastName: 'Traveler', ...profile, email, isCustomer: true },
+      user: { firstName: email.split('@')[0], lastName: '', ...profile, email, isCustomer: true },
     });
   }
 

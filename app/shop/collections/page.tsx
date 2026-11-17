@@ -1,5 +1,7 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { useState } from 'react';
 import { api, useApi } from '@/components/api/api';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -14,7 +16,8 @@ const DESIRED_ORDER = [
 ];
 
 export default function CollectionsPage() {
-  const { data, loading, error } = useApi(() => api.collections.list());
+  const [attempt, setAttempt] = useState(0);
+  const { data, loading, error } = useApi(() => api.collections.list(), [attempt]);
 
   const collections = data?.collections?.edges?.map((edge: any) => edge.node) || [];
 
@@ -30,7 +33,7 @@ export default function CollectionsPage() {
     <div
       style={{
         minHeight: '100vh',
-        backgroundImage: "linear-gradient(#faf9f7a6, #faf9f7a6), url('/Map.png')",
+        backgroundImage: "linear-gradient(#faf9f7a6, #faf9f7a6), url('/Map.jpg')",
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
@@ -47,7 +50,7 @@ export default function CollectionsPage() {
               letterSpacing: '0.22em',
               textTransform: 'uppercase',
               fontWeight: 600,
-              color: '#C1A886',
+              color: '#6B4E37',
               marginBottom: '0.625rem',
             }}
           >
@@ -70,9 +73,27 @@ export default function CollectionsPage() {
         </div>
 
         {/* Error State */}
-        {error && (
+        {error && !loading && (
+          <div role="alert" style={{ padding: '3rem', textAlign: 'center', fontFamily: "'Montserrat', sans-serif", color: '#1E1E1E' }}>
+            <p style={{ fontSize: '1.125rem', marginBottom: '1.25rem' }}>We couldn&apos;t load the collections.</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="collection-focus"
+              style={{ padding: '0.75rem 1.75rem', backgroundColor: '#6B4E37', color: '#FFFFFF', border: 'none', borderRadius: '4px', fontWeight: 600, cursor: 'pointer', fontFamily: "'Montserrat', sans-serif" }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!loading && !error && collections.length === 0 && (
           <div style={{ padding: '3rem', textAlign: 'center', fontFamily: "'Montserrat', sans-serif", color: '#1E1E1E' }}>
-            <p style={{ fontSize: '1.125rem' }}>Failed to load collections. Please try again.</p>
+            <p style={{ fontSize: '1.125rem', marginBottom: '1rem' }}>No collections to show yet.</p>
+            <Link href="/shop" className="collection-focus" style={{ color: '#6B4E37', fontWeight: 600 }}>
+              Browse all products
+            </Link>
           </div>
         )}
 
@@ -94,7 +115,8 @@ export default function CollectionsPage() {
                 <Link
                   key={col.id || col.handle}
                   href={`/collections/${encodeURIComponent(col.handle)}`}
-                  style={{ textDecoration: 'none', display: 'block' }}
+                  className="collection-focus"
+                  style={{ textDecoration: 'none', display: 'block', borderRadius: '12px' }}
                 >
                   <div
                     className="img-hover-zoom"
@@ -139,7 +161,7 @@ export default function CollectionsPage() {
                         <span
                           style={{
                             fontFamily: "'Playfair Display', serif",
-                            color: '#8C827A',
+                            color: 'rgba(30, 30, 30, 0.7)',
                             fontSize: '1.125rem',
                           }}
                         >
@@ -179,6 +201,7 @@ export default function CollectionsPage() {
               ))}
         </div>
       </div>
+      <style>{`.collection-focus:focus-visible{outline:2px solid #6B4E37;outline-offset:4px;}`}</style>
     </div>
   );
 }

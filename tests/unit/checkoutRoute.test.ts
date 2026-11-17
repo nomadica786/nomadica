@@ -26,6 +26,7 @@ const shipping = {
   city: "Chennai",
   province: "TN",
   zip: "600001",
+  phone: "9876543210",
 };
 
 beforeEach(() => {
@@ -60,7 +61,7 @@ describe("POST /api/checkout", () => {
     const json = await res.json();
     expect(res.status).toBe(200);
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 299800, notes: expect.objectContaining({ cartId: "cart-1", zip: "600001" }) })
+      expect.objectContaining({ amount: 299800, notes: expect.objectContaining({ cartId: "cart-1", zip: "600001", phone: "+919876543210" }) })
     );
     expect(json.amount).toBe(299800);
     vi.doUnmock("razorpay");

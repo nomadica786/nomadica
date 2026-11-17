@@ -1,295 +1,299 @@
 // app/support/privacy-policy/page.tsx
-"use client";
+//
+// NOTE FOR LEGAL REVIEW: this policy still cites only the IT Act, 2000 and the 2011 SPDI Rules.
+// It has not been reviewed against the Digital Personal Data Protection Act, 2023 (DPDP Act)
+// and its rules, or for cookie-consent requirements. Have a lawyer update the legal wording;
+// only facts (contact, payment provider, cookies/analytics) were aligned in this revision.
+import { SITE } from "@/lib/site";
+import PolicyLayout, { MailLink, PolicyLink, PolicyList, type PolicySection } from "@/components/support/PolicyLayout";
+import { POLICY_LAST_UPDATED } from "@/components/support/policyFacts";
 
-export default function PrivacyPolicyPage() {
-  const sections = [
+function buildSections(): PolicySection[] {
+  const sections: PolicySection[] = [
     {
-      num: "1",
-      title: "Legal Compliance",
+      id: "legal-compliance",
+      title: "Legal compliance",
       content: (
         <>
-          This Privacy Policy is published in accordance with:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0", lineHeight: 1.7 }}>
-            <li>Section 43A of the Information Technology Act, 2000.</li>
-            <li>The Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011.</li>
-            <li>Applicable provisions under Indian data protection laws.</li>
-          </ul>
+          <p style={{ margin: 0 }}>This Privacy Policy is published in accordance with:</p>
+          <PolicyList
+            items={[
+              "Section 43A of the Information Technology Act, 2000.",
+              "The Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011.",
+              "Applicable provisions under Indian data protection laws.",
+            ]}
+          />
         </>
-      )
+      ),
     },
     {
-      num: "2",
-      title: "What Information We Collect",
+      id: "information-we-collect",
+      title: "What information we collect",
       content: (
         <>
-          We collect the following categories of information:
-          <br /><br />
-          <strong>2.1 Personal Information</strong><br />
-          Personal information refers to information that can identify you directly or indirectly, including:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0 1rem", lineHeight: 1.7 }}>
-            <li>Full Name</li>
-            <li>Email Address</li>
-            <li>Mobile Number</li>
-            <li>Shipping and Billing Address</li>
-            <li>Gender (if voluntarily provided)</li>
-            <li>Date of Birth (if voluntarily provided)</li>
-          </ul>
-          Providing this information is voluntary. However, certain services (such as placing an order) require such information.
-          <br /><br />
-          <strong>2.2 Sensitive Personal Data or Information (SPDI)</strong><br />
-          Sensitive information may include:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0 1rem", lineHeight: 1.7 }}>
-            <li>Account password</li>
-            <li>Payment details such as credit/debit card information or bank details</li>
-            <li>Any other financial information required to process transactions</li>
-          </ul>
-          Note: Nomadica does not store full card details. All payment transactions are processed securely through authorized third-party payment gateways.
-          <br /><br />
-          Information freely available in the public domain or provided under applicable law shall not be considered sensitive personal information.
+          <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#1E1E1E", margin: "0 0 0.25rem" }}>Personal information</h3>
+          <p style={{ margin: 0 }}>Information that can identify you directly or indirectly, including:</p>
+          <PolicyList
+            items={[
+              "Full name",
+              "Email address",
+              "Mobile number",
+              "Shipping and billing address",
+              "Gender (if you choose to provide it)",
+              "Date of birth (if you choose to provide it)",
+            ]}
+          />
+          <p style={{ margin: "0 0 1rem" }}>
+            Providing this information is voluntary, but some services (such as placing an order) need it.
+          </p>
+          <h3 style={{ fontSize: "1rem", fontWeight: 600, color: "#1E1E1E", margin: "0 0 0.25rem" }}>
+            Sensitive personal data or information (SPDI)
+          </h3>
+          <PolicyList
+            items={[
+              "Account password",
+              "Payment details such as card or bank details",
+              "Other financial information needed to process transactions",
+            ]}
+          />
+          <p style={{ margin: "0 0 1rem" }}>
+            Nomadica does not store full card details. Payments are processed by our payment provider, Razorpay.
+          </p>
+          <p style={{ margin: 0 }}>
+            Information that is freely available in the public domain or provided under applicable law is not considered sensitive personal
+            information.
+          </p>
         </>
-      )
+      ),
     },
     {
-      num: "3",
-      title: "Purpose of Collection",
+      id: "purpose",
+      title: "Why we collect it",
+      content: (
+        <PolicyList
+          items={[
+            "To process and deliver your orders",
+            "To manage cancellations, returns, exchanges and refunds",
+            "To provide customer support",
+            "To send order confirmations and shipping updates",
+            "To improve the website",
+            "To personalise content and offers",
+            "To prevent fraud and unauthorised transactions",
+            "To comply with legal and regulatory requirements",
+            "To send promotional emails (only if you opt in)",
+          ]}
+        />
+      ),
+    },
+    {
+      id: "payments",
+      title: "Payment information",
+      content: (
+        <p style={{ margin: 0 }}>
+          Online payments (UPI, cards, net banking and wallets) are processed by Razorpay, a third-party payment gateway that uses encryption
+          and secure protocols. We do not store your complete card details on our servers. Verification and authentication are handled
+          directly by the payment provider.
+        </p>
+      ),
+    },
+    {
+      id: "cookies",
+      title: "Cookies, local storage and analytics",
       content: (
         <>
-          We collect and process your information for the following purposes:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0", lineHeight: 1.7 }}>
-            <li>To process and deliver your orders</li>
-            <li>To manage returns, exchanges, and refunds</li>
-            <li>To provide customer support</li>
-            <li>To send order confirmations and shipping updates</li>
-            <li>To improve user experience</li>
-            <li>To personalize content and offers</li>
-            <li>To prevent fraud and unauthorized transactions</li>
-            <li>To comply with legal and regulatory requirements</li>
-            <li>To send promotional emails (only if you opt-in)</li>
-          </ul>
+          <p style={{ margin: 0 }}>We use the following on this website:</p>
+          <PolicyList
+            items={[
+              <>
+                <strong>Essential cookies</strong> to keep you signed in and to remember your shopping bag. The website doesn&apos;t work
+                properly without them.
+              </>,
+              <>
+                <strong>Browser storage</strong> (local storage) to remember your shopping bag, your sign-in status and a saved
+                delivery address on your device.
+              </>,
+              <>
+                <strong>Google Analytics</strong>, a service from Google that uses cookies to measure how visitors use the website (for
+                example pages visited, device and browser type, and approximate location). We use this to understand and improve the
+                website. Google processes this data under its own privacy policy.
+              </>,
+            ]}
+          />
+          <p style={{ margin: "0 0 0.75rem" }}>
+            <strong>Your choices:</strong> you can block or delete cookies in your browser settings; blocking essential cookies may stop
+            sign-in and the shopping bag from working. You can stop Google Analytics from collecting data about your visits by installing
+            Google&apos;s{" "}
+            <a
+              href="https://tools.google.com/dlpage/gaoptout"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "#6B4E37", fontWeight: 600, textDecoration: "underline" }}
+            >
+              Google Analytics opt-out browser add-on
+            </a>
+            .
+          </p>
+          <p style={{ margin: 0 }}>We do not store personally identifiable information in analytics cookies.</p>
         </>
-      )
+      ),
     },
     {
-      num: "4",
-      title: "Payment Information",
-      content: "All payments made on Nomadica are processed through secure third-party payment gateways that use encryption and secure protocols. We do not store your complete debit/credit card details on our servers. Verification and authentication are handled directly by the payment gateway provider."
-    },
-    {
-      num: "5",
-      title: "Cookies and Tracking Technologies",
+      id: "automatic-collection",
+      title: "Information collected automatically",
       content: (
         <>
-          Nomadica uses cookies to:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0", lineHeight: 1.7 }}>
-            <li>Improve website functionality</li>
-            <li>Remember user preferences</li>
-            <li>Analyze traffic and user behavior</li>
-            <li>Provide a smoother shopping experience</li>
-          </ul>
-          You may disable cookies through your browser settings. However, disabling cookies may affect certain features of the Website. We do not store personally identifiable information in cookies.
+          <p style={{ margin: 0 }}>When you visit our website, we may automatically collect:</p>
+          <PolicyList items={["IP address", "Browser type", "Device information", "Pages visited", "Time spent on the website", "Referral source"]} />
+          <p style={{ margin: 0 }}>This data is used for analytics, performance improvement and security.</p>
         </>
-      )
+      ),
     },
     {
-      num: "6",
-      title: "Automatic Information Collection",
+      id: "sharing",
+      title: "Sharing of information",
       content: (
         <>
-          When you visit our Website, we may automatically collect:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0", lineHeight: 1.7 }}>
-            <li>IP address</li>
-            <li>Browser type</li>
-            <li>Device information</li>
-            <li>Pages visited</li>
-            <li>Time spent on Website</li>
-            <li>Referral source</li>
-          </ul>
-          This data is used for analytics, performance improvement, and security purposes.
+          <p style={{ margin: 0 }}>We may share your information with:</p>
+          <PolicyList
+            items={[
+              "Our payment provider (Razorpay)",
+              "Our e-commerce platform (Shopify), which stores orders and customer accounts",
+              "Courier and logistics partners",
+              "Analytics providers (Google Analytics)",
+              "IT and hosting service providers",
+              "Marketing service providers (only where permitted)",
+              "Government authorities, when required by law",
+            ]}
+          />
+          <p style={{ margin: 0 }}>
+            We do not sell your personal information. Third parties that receive your data must keep it confidential and use it only for the
+            stated purposes.
+          </p>
         </>
-      )
+      ),
     },
     {
-      num: "7",
-      title: "Sharing of Information",
+      id: "security",
+      title: "Data security",
       content: (
-        <>
-          We may share your information with:
-          <ul style={{ paddingLeft: "1.5rem", margin: "0.5rem 0", lineHeight: 1.7 }}>
-            <li>Payment gateway providers</li>
-            <li>Courier and logistics partners</li>
-            <li>IT and hosting service providers</li>
-            <li>Marketing service providers (only where permitted)</li>
-            <li>Government authorities, when required by law</li>
-          </ul>
-          We do not sell your personal information to third parties. All third parties receiving your data are required to maintain confidentiality and use it only for specified purposes.
-        </>
-      )
+        <p style={{ margin: 0 }}>
+          We use reasonable security practices, including secure servers, SSL encryption and access controls. No system can guarantee
+          complete security, so please take care when sharing personal data online.
+        </p>
+      ),
     },
     {
-      num: "8",
-      title: "Data Security",
-      content: "We implement reasonable security practices and procedures including secure servers, SSL encryption, firewalls, and access controls. However, while we strive to protect your information, no system can guarantee 100% security. Users are advised to exercise caution while sharing personal data online."
-    },
-    {
-      num: "9",
-      title: "User Rights",
+      id: "your-rights",
+      title: "Your rights",
       content: (
-        <>
-          You may access your personal information, correct inaccurate information, request deletion of your data (subject to legal obligations), or withdraw consent for marketing communications.
-          <br /><br />
-          To exercise these rights, please contact us at: 📧 <strong>support@nomadica.in</strong>
-        </>
-      )
+        <p style={{ margin: 0 }}>
+          You may access your personal information, correct inaccurate information, ask us to delete your data (subject to legal
+          obligations) or withdraw consent for marketing messages. To do so, email <MailLink />.
+        </p>
+      ),
     },
     {
-      num: "10",
-      title: "Third-Party Links",
-      content: "Our Website may contain links to third-party websites. Nomadica is not responsible for the privacy practices or content of those websites. Users are advised to review the privacy policies of external websites before providing personal information."
-    },
-    {
-      num: "11",
-      title: "Children's Privacy",
-      content: "Nomadica does not knowingly collect personal information from individuals under the age of 18. If we become aware of such collection, we will take steps to delete the information."
-    },
-    {
-      num: "12",
-      title: "Business Transfers",
-      content: "In case of merger, acquisition, restructuring, or sale of assets, user information may be transferred to the acquiring entity, subject to applicable data protection laws."
-    },
-    {
-      num: "13",
-      title: "Testimonials & Reviews",
-      content: "By submitting reviews or testimonials on Nomadica, you consent to the publication of such content along with your name and city (if provided) on the Website or social media platforms. We may edit reviews for clarity without altering the intent."
-    },
-    {
-      num: "14",
-      title: "Updates to This Policy",
-      content: "We may update this Privacy Policy from time to time. Updated versions will be posted on this page with a revised effective date. Your continued use of the Website after changes are posted constitutes your acceptance of the revised policy."
-    },
-    {
-      num: "15",
-      title: "Grievance Officer",
+      id: "third-party-links",
+      title: "Third-party links",
       content: (
-        <>
-          In accordance with the Information Technology Act, 2000, the Grievance Officer details are as follows:
-          <br /><br />
-          <strong>Name:</strong> Grievance Officer, Nomadica<br />
-          <strong>Email:</strong> support@nomadica.in
-        </>
-      )
+        <p style={{ margin: 0 }}>
+          Our website may link to other websites, including YouTube videos on our Travel inspiration page. Nomadica is not responsible for the
+          privacy practices or content of those websites; please review their privacy policies.
+        </p>
+      ),
     },
     {
-      num: "16",
-      title: "Contact Us",
+      id: "children",
+      title: "Children's privacy",
       content: (
-        <>
-          If you have any questions regarding this Privacy Policy, you may contact us at:
-          <div style={{ marginTop: "1rem", display: "grid", gap: "0.5rem" }}>
-            <div>📧 <strong>Email:</strong> support@nomadica.in</div>
-            <div>🌐 <strong>Website:</strong> www.nomadica.in</div>
-          </div>
-        </>
-      )
-    }
+        <p style={{ margin: 0 }}>
+          Nomadica does not knowingly collect personal information from anyone under 18. If we learn that we have, we will take steps to
+          delete it.
+        </p>
+      ),
+    },
+    {
+      id: "business-transfers",
+      title: "Business transfers",
+      content: (
+        <p style={{ margin: 0 }}>
+          In case of a merger, acquisition, restructuring or sale of assets, user information may be transferred to the acquiring entity,
+          subject to applicable data protection laws.
+        </p>
+      ),
+    },
+    {
+      id: "reviews",
+      title: "Testimonials and reviews",
+      content: (
+        <p style={{ margin: 0 }}>
+          By submitting a review or testimonial, you agree that we may publish it with your name and city (if provided) on the website or
+          social media. We may edit reviews for clarity without changing their meaning.
+        </p>
+      ),
+    },
+    {
+      id: "updates",
+      title: "Updates to this policy",
+      content: (
+        <p style={{ margin: 0 }}>
+          We may update this Privacy Policy from time to time. Updated versions will be posted on this page with a new &quot;Last updated&quot;
+          date. Continuing to use the website after changes are posted means you accept the revised policy.
+        </p>
+      ),
+    },
   ];
 
-  return (
-    <div style={{ backgroundColor: "#F9F8F6", minHeight: "100vh", paddingBottom: "5rem" }}>
-      
-      {/* Top Banner */}
-      <div 
-        style={{ 
-          backgroundColor: "#C4B5A0", 
-          padding: "5rem 1.5rem", 
-          textAlign: "center",
-          color: "#FFFFFF"
-        }}
-      >
-        <h1 
-          style={{ 
-            fontFamily: "'Playfair Display', serif", 
-            fontSize: "clamp(2.5rem, 5vw, 3.5rem)", 
-            fontWeight: 500, 
-            margin: "0 0 0.5rem" 
-          }}
-        >
-          Privacy Policy
-        </h1>
-        <p 
-          style={{ 
-            fontFamily: "'Montserrat', sans-serif", 
-            fontSize: "1.05rem", 
-            fontWeight: 400,
-            opacity: 0.9,
-            margin: "0 auto",
-            maxWidth: "680px",
-            lineHeight: 1.6
-          }}
-        >
-          Your privacy is important to us. This Privacy Policy describes how we collect, use, disclose, process, and protect your information when you visit or use our Website.
+  // TODO(store owner): set SITE.grievanceOfficer in lib/site.ts (name, email, phone). The
+  // Grievance Officer section is hidden until it is set; it is likely required by law.
+  if (SITE.grievanceOfficer) {
+    const officer = SITE.grievanceOfficer;
+    sections.push({
+      id: "grievance-officer",
+      title: "Grievance Officer",
+      content: (
+        <p style={{ margin: 0 }}>
+          <strong>Name:</strong> {officer.name}
+          <br />
+          <strong>Email:</strong> <MailLink email={officer.email} />
+          {officer.phone && (
+            <>
+              <br />
+              <strong>Phone:</strong> <a href={`tel:${officer.phone.replace(/\s+/g, "")}`} style={{ color: "#6B4E37", fontWeight: 600 }}>{officer.phone}</a>
+            </>
+          )}
+          {SITE.registeredAddress && (
+            <>
+              <br />
+              <strong>Address:</strong> {SITE.registeredAddress}
+            </>
+          )}
         </p>
-      </div>
+      ),
+    });
+  }
 
-      {/* Content Card */}
-      <div style={{ maxWidth: "800px", margin: "2rem auto 0", padding: "0 1.5rem" }}>
-        <div 
-          style={{ 
-            backgroundColor: "#FFFFFF", 
-            border: "1px solid rgba(0,0,0,0.06)", 
-            borderRadius: "12px", 
-            padding: "3.5rem 3rem",
-            boxShadow: "0 10px 40px rgba(0,0,0,0.03)",
-            fontFamily: "'Montserrat', sans-serif"
-          }}
-        >
-          <div style={{ fontSize: "0.925rem", color: "rgba(30,30,30,0.65)", lineHeight: 1.8, marginBottom: "2.5rem" }}>
-            <p style={{ margin: "0 0 1rem" }}>
-              Nomadica is owned and operated by <strong>Nomadica Lifestyle Pvt. Ltd.</strong>, a company incorporated under the laws of India, having its registered office at Mumbai, Maharashtra, India (hereinafter referred to as &quot;Company&quot;, &quot;we&quot;, &quot;our&quot;, or &quot;us&quot;).
-            </p>
-            <p style={{ margin: 0 }}>
-              Nomadica operates the website <strong>www.nomadica.in</strong> (the &quot;Website&quot;), which offers travel-inspired and travel-themed T-shirts and lifestyle products for sale to users across India and other permitted regions.
-            </p>
-          </div>
+  sections.push({
+    id: "contact",
+    title: "Contact us",
+    content: (
+      <p style={{ margin: 0 }}>
+        For questions about this Privacy Policy, email <MailLink /> or see our <PolicyLink href="/support/contact">contact page</PolicyLink>.
+      </p>
+    ),
+  });
 
-          {/* Policy Sections */}
-          {sections.map((sec) => (
-            <div key={sec.num} style={{ marginBottom: "2.5rem" }}>
-              <h3 
-                style={{ 
-                  fontFamily: "'Playfair Display', serif", 
-                  fontSize: "1.35rem", 
-                  fontWeight: 600, 
-                  color: "#1E1E1E",
-                  margin: "0 0 1rem",
-                  borderBottom: "1px solid #C4B5A0",
-                  paddingBottom: "0.5rem"
-                }}
-              >
-                {sec.num}. {sec.title}
-              </h3>
-              <div style={{ fontSize: "0.925rem", color: "rgba(30,30,30,0.65)", lineHeight: 1.8, margin: 0 }}>
-                {sec.content}
-              </div>
-            </div>
-          ))}
+  return sections;
+}
 
-          {/* Footer Metadata */}
-          <div 
-            style={{ 
-              textAlign: "center", 
-              paddingTop: "2rem", 
-              borderTop: "1px solid rgba(0,0,0,0.06)",
-              fontSize: "0.8rem",
-              color: "rgba(30,30,30,0.4)"
-            }}
-          >
-            <p style={{ margin: "0 0 0.25rem" }}>Effective Date: February 2026</p>
-            <p style={{ margin: 0 }}>Last Updated: February 19, 2026</p>
-          </div>
-
-        </div>
-      </div>
-
-    </div>
+export default function PrivacyPolicyPage() {
+  return (
+    <PolicyLayout
+      title="Privacy Policy"
+      intro="How Nomadica collects, uses and protects your personal information."
+      sections={buildSections()}
+      showToc
+      lastUpdated={POLICY_LAST_UPDATED}
+    />
   );
 }

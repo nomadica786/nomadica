@@ -1,29 +1,7 @@
 import { parseProduct, groupProducts } from "@/utils/productGroup";
+import { badgeOf } from "@/lib/products/listing";
 
-export function getMarkupPrice(id: string, price: number) {
-  let hash = 0;
-  const str = String(id || "");
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const percent = 30 + Math.abs(hash % 11); // 30-40%
-  const rawOriginalPrice = price * (1 + percent / 100);
-  
-  // Round to nearest 50 and subtract 1 (e.g., 149, 199, 249, 299)
-  let roundedOriginalPrice = Math.round(rawOriginalPrice / 50) * 50 - 1;
-  
-  // Ensure it's higher than the actual price
-  if (roundedOriginalPrice <= price) {
-    roundedOriginalPrice = Math.ceil(rawOriginalPrice / 10) * 10 - 1;
-  }
-  
-  const discountPercent = Math.round(((roundedOriginalPrice - price) / roundedOriginalPrice) * 100);
-  
-  return {
-    originalPrice: roundedOriginalPrice,
-    discount: discountPercent
-  };
-}
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export interface ProductDetails {
   id: string;
@@ -32,39 +10,66 @@ export interface ProductDetails {
   price: number;
   originalPrice?: number;
   category: string;
+  productType: string;
+  /** Plain-text description from Shopify. */
   description: string;
+  /** Description HTML from Shopify (sanitise before rendering). */
+  descriptionHtml: string;
+  /** Materials from the custom.materials metafield; empty when the store hasn't set it. */
   materials: string;
-  sizes: string[];
+  /** Care instructions from the custom.care_instructions metafield; empty when not set. */
+  care: string;
   colors: string[];
   images: string[];
-  // rating: number;
-  // reviews: number;
+  /** Only a badge the store set (custom.badge metafield). */
   badge?: string;
   handle?: string;
+  /** First collection the product is in, for the breadcrumb. */
+  collection?: { title: string; handle: string };
 }
 
 export const mapRawProduct = (rawProduct: any): ProductDetails => {
   const parsed = parseProduct({ name: rawProduct.title, colors: rawProduct.colors });
   const priceVal = rawProduct.price || parseFloat(rawProduct.variants?.edges?.[0]?.node?.price?.amount || "0");
   const origPriceVal = rawProduct.originalPrice || (rawProduct.variants?.edges?.[0]?.node?.compareAtPrice ? parseFloat(rawProduct.variants?.edges?.[0]?.node?.compareAtPrice?.amount || "0") : undefined);
+  const firstCollection = rawProduct.collections?.edges?.[0]?.node;
+  const images: string[] = rawProduct.images?.edges?.map((edge: any) => edge.node.url).filter(Boolean) || (rawProduct.image ? [rawProduct.image] : []);
   return {
     id: rawProduct.id,
-    name: parsed.baseName,
+    name: parsed.baseName || rawProduct.title,
     rawName: rawProduct.title,
     price: priceVal,
     originalPrice: origPriceVal,
-    category: rawProduct.category || "Tops",
+    category: rawProduct.category || rawProduct.productType || "",
+    productType: rawProduct.productType || rawProduct.category || "",
     description: rawProduct.description || "",
-    materials: rawProduct.materials || "100% Cotton. Premium quality.",
-    sizes: rawProduct.sizes || ["XS - 36", "S - 38", "M - 40", "L - 42", "XL - 44", "XXL - 46"],
-    colors: rawProduct.colors || ["#1E1E1E", "#1E1E1E"],
-    images: rawProduct.images?.edges?.map((edge: any) => edge.node.url) || [rawProduct.image || ""],
-    // rating: rawProduct.rating || 4.5,
-    // reviews: rawProduct.reviews || 3448,
-    badge: rawProduct.badge,
+    descriptionHtml: rawProduct.descriptionHtml || "",
+    materials: rawProduct.materialsField?.value || rawProduct.materials || "",
+    care: rawProduct.careField?.value || "",
+    colors: rawProduct.colors || [],
+    images,
+    badge: badgeOf(rawProduct),
     handle: rawProduct.handle,
+    collection: firstCollection?.handle ? { title: firstCollection.title, handle: firstCollection.handle } : undefined,
   };
 };
+
+/**
+ * The product's display name and colour variations, worked out once from the products
+ * the server already sent (no refetch in the browser).
+ */
+export function groupNameFor(rawProduct: any, allEdges: any[], mockupLookup: Record<string, any>): string | null {
+  if (!rawProduct || !allEdges?.length) return null;
+  const items = allEdges.map((e: any) => e.node || e);
+  if (!items.some((p: any) => p.id === rawProduct.id)) items.push(rawProduct);
+  const grouped = groupProducts(
+    items.map((n: any) => ({ id: n.id, name: n.title, handle: n.handle, productType: n.productType || n.category, category: n.productType || n.category, productTypeConfig: n.productTypeConfig, metafieldProductType: n.metafieldProductType, productTypeConfiguration: n.productTypeConfiguration, variants: n.variants })),
+    mockupLookup,
+  );
+  const group = grouped.find((g) => g.colorVariants.some((v) => v.id === rawProduct.id));
+  // A shared display name only makes sense when several colours are grouped together.
+  return group && group.products.length > 1 ? group.name || null : null;
+}
 
 export function getInitialMockup(rawProduct: any, mockupLookup: Record<string, any>) {
   if (!rawProduct) return undefined;

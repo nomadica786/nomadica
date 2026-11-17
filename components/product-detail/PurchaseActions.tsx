@@ -1,153 +1,152 @@
 "use client";
+import { forwardRef } from "react";
 import { ShoppingCart } from "lucide-react";
+import { COLORS, FONTS, RADIUS } from "@/components/shop/tokens";
+
+/** Most of one item a shopper can add at once. */
+export const MAX_QUANTITY = 10;
 
 interface PurchaseActionsProps {
   quantity: number;
   setQuantity: (q: number) => void;
   cartAdding: boolean;
+  /** Every size is sold out. */
+  soldOut?: boolean;
+  /** Shown under the buttons when adding fails. */
+  addError?: string;
+  /** Shown after a successful add. */
+  addedMessage?: string;
   handleAddToBag: () => void;
   handleBuyNow: () => void;
 }
 
-export function PurchaseActions({
-  quantity,
-  setQuantity,
-  cartAdding,
-  handleAddToBag,
-  handleBuyNow,
-}: PurchaseActionsProps) {
+const stepper = {
+  width: "44px",
+  height: "46px",
+  border: "1px solid rgba(30, 30, 30, 0.3)",
+  backgroundColor: "#FFFFFF",
+  fontSize: "1.25rem",
+  color: COLORS.charcoal,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: RADIUS.control,
+};
+
+/** Quantity, Add to Cart and Buy Now. The ref is on the Add to Cart button (for the sticky bar). */
+export const PurchaseActions = forwardRef<HTMLButtonElement, PurchaseActionsProps>(function PurchaseActions(
+  { quantity, setQuantity, cartAdding, soldOut = false, addError, addedMessage, handleAddToBag, handleBuyNow },
+  addRef,
+) {
+  const busy = cartAdding || soldOut;
   return (
     <>
-      {/* Quantity + Add to Cart */}
       <div style={{ marginBottom: "1rem" }}>
-        <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "0.8125rem", fontWeight: 700, color: "#1E1E1E", textTransform: "uppercase", marginBottom: "0.875rem", letterSpacing: "0.05em" }}>
-          QUANTITY
+        <p id="qty-label" style={{ fontFamily: FONTS.sans, fontSize: "0.8125rem", fontWeight: 700, color: COLORS.charcoal, textTransform: "uppercase", marginBottom: "0.75rem", letterSpacing: "0.05em" }}>
+          Quantity
         </p>
-        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+          <div role="group" aria-labelledby="qty-label" style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
             <button
+              type="button"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              style={{
-                width: "46px",
-                height: "46px",
-                border: "1px solid rgba(30, 30, 30, 0.2)",
-                backgroundColor: "#FFFFFF",
-                cursor: "pointer",
-                fontSize: "1.25rem",
-                color: "#1E1E1E",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "4px",
-                transition: "border-color 0.2s",
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.borderColor = "#1E1E1E"}
-              onMouseLeave={(e) => e.currentTarget.style.borderColor = "rgba(30, 30, 30, 0.2)"}
+              disabled={quantity <= 1}
+              aria-label="Decrease quantity"
+              className="pd-focus"
+              style={{ ...stepper, cursor: quantity <= 1 ? "not-allowed" : "pointer", opacity: quantity <= 1 ? 0.5 : 1 }}
             >
               −
             </button>
-            <span
-              style={{
-                width: "40px",
-                textAlign: "center",
-                fontFamily: "'Montserrat', sans-serif",
-                fontSize: "0.9375rem",
-                fontWeight: 600,
-                color: "#1E1E1E",
-              }}
-            >
+            <span aria-live="polite" aria-label={`Quantity ${quantity}`} style={{ width: "36px", textAlign: "center", fontFamily: FONTS.sans, fontSize: "0.9375rem", fontWeight: 600, color: COLORS.charcoal }}>
               {quantity}
             </span>
             <button
-              onClick={() => setQuantity(quantity + 1)}
-              style={{
-                width: "46px",
-                height: "46px",
-                border: "1px solid rgba(30, 30, 30, 0.2)",
-                backgroundColor: "#FFFFFF",
-                cursor: "pointer",
-                fontSize: "1.25rem",
-                color: "#1E1E1E",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "4px",
-                transition: "border-color 0.2s",
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.borderColor = "#1E1E1E"}
-              onMouseLeave={(e) => e.currentTarget.style.borderColor = "rgba(30, 30, 30, 0.2)"}
+              type="button"
+              onClick={() => setQuantity(Math.min(MAX_QUANTITY, quantity + 1))}
+              disabled={quantity >= MAX_QUANTITY}
+              aria-label="Increase quantity"
+              className="pd-focus"
+              style={{ ...stepper, cursor: quantity >= MAX_QUANTITY ? "not-allowed" : "pointer", opacity: quantity >= MAX_QUANTITY ? 0.5 : 1 }}
             >
               +
             </button>
           </div>
 
           <button
+            ref={addRef}
+            type="button"
             onClick={handleAddToBag}
-            disabled={cartAdding}
+            disabled={busy}
+            className="pd-focus pd-add"
             style={{
-              flex: 1,
+              flex: "1 1 180px",
               height: "46px",
-              backgroundColor: "#C1A886",
+              backgroundColor: COLORS.brown,
               color: "#FFFFFF",
               border: "none",
-              borderRadius: "4px",
+              borderRadius: RADIUS.control,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               gap: "0.5rem",
-              fontFamily: "'Montserrat', sans-serif",
+              fontFamily: FONTS.sans,
               fontSize: "0.875rem",
               fontWeight: 600,
               letterSpacing: "0.05em",
               textTransform: "uppercase",
-              cursor: "pointer",
-              opacity: cartAdding ? 0.7 : 1,
-              transition: "background-color 0.2s ease",
-            }}
-            onMouseEnter={(e) => {
-              if (!cartAdding) (e.currentTarget as HTMLElement).style.backgroundColor = "#A88E6D";
-            }}
-            onMouseLeave={(e) => {
-              if (!cartAdding) (e.currentTarget as HTMLElement).style.backgroundColor = "#C1A886";
+              cursor: busy ? "not-allowed" : "pointer",
+              opacity: busy ? 0.6 : 1,
             }}
           >
-            <ShoppingCart size={16} />
-            {cartAdding ? "ADDING..." : "ADD TO CART"}
+            <ShoppingCart size={16} aria-hidden="true" />
+            {soldOut ? "Sold out" : cartAdding ? "Adding…" : "Add to cart"}
           </button>
         </div>
+        {quantity >= MAX_QUANTITY && (
+          <p style={{ fontFamily: FONTS.sans, fontSize: "0.75rem", color: COLORS.muted, margin: "0.5rem 0 0" }}>
+            You can add up to {MAX_QUANTITY} at a time.
+          </p>
+        )}
       </div>
 
-      {/* Buy Now */}
+      <div role="status" aria-live="polite">
+        {addError && (
+          <p role="alert" style={{ fontFamily: FONTS.sans, fontSize: "0.8125rem", color: COLORS.error, margin: "0 0 1rem" }}>
+            {addError}
+          </p>
+        )}
+        {!addError && addedMessage && (
+          <p style={{ fontFamily: FONTS.sans, fontSize: "0.8125rem", color: "#1A5D3A", margin: "0 0 1rem", fontWeight: 600 }}>
+            {addedMessage}
+          </p>
+        )}
+      </div>
+
       <button
+        type="button"
         onClick={handleBuyNow}
+        disabled={busy}
+        className="pd-focus"
         style={{
           width: "100%",
           height: "50px",
-          backgroundColor: "#1E1E1E",
+          backgroundColor: COLORS.charcoal,
           color: "#FFFFFF",
           border: "none",
-          borderRadius: "4px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "'Montserrat', sans-serif",
+          borderRadius: RADIUS.control,
+          fontFamily: FONTS.sans,
           fontSize: "0.875rem",
           fontWeight: 600,
           letterSpacing: "0.05em",
           textTransform: "uppercase",
-          cursor: "pointer",
-          marginBottom: "2.5rem",
-          transition: "background-color 0.2s ease",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "#000000";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLElement).style.backgroundColor = "#1E1E1E";
+          cursor: busy ? "not-allowed" : "pointer",
+          opacity: busy ? 0.5 : 1,
+          marginBottom: "1.5rem",
         }}
       >
-        BUY NOW
+        Buy now
       </button>
+      <style>{`.pd-add:hover:not(:disabled){background-color:${COLORS.brownHover};}`}</style>
     </>
   );
-}
+});

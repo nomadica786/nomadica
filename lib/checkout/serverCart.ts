@@ -7,8 +7,10 @@ import { ShopifyStorefrontClient } from '@/lib/shopify/client';
 import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
 import { MOCK_PRODUCTS } from '@/utils/mockData';
 
-export const FREE_SHIPPING_THRESHOLD = 2000; // INR, on the merchandise total after discounts
-export const SHIPPING_FEE = 99; // INR
+import { POLICY } from '@/lib/site';
+
+export const FREE_SHIPPING_THRESHOLD = POLICY.freeShippingThreshold; // INR, on the merchandise total after discounts
+export const SHIPPING_FEE = POLICY.shippingFee; // INR
 
 /** Sample codes that work only in local development without Shopify (percent off). */
 export const DEV_SAMPLE_CODES: Record<string, number> = { WELCOME10: 10, EXPLORE20: 20 };
@@ -115,7 +117,8 @@ export function buildServerCart(
   const subtotalMinor = lines.reduce((sum, l) => sum + toMinor(l.unitPrice) * l.quantity, 0);
   const discountMinor = Math.min(Math.max(toMinor(discount.amount), 0), subtotalMinor);
   const merchandiseMinor = subtotalMinor - discountMinor;
-  const shipping = merchandiseMinor > toMinor(FREE_SHIPPING_THRESHOLD) ? 0 : SHIPPING_FEE;
+  // Free at or above the threshold, as the shipping policy says.
+  const shipping = merchandiseMinor >= toMinor(FREE_SHIPPING_THRESHOLD) ? 0 : SHIPPING_FEE;
   const totalMinor = merchandiseMinor + toMinor(shipping);
   return {
     id,

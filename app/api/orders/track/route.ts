@@ -5,6 +5,18 @@ import { MOCK_ORDERS } from '@/utils/mockData';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
 
+type AdminFulfillment = {
+  id: string;
+  status?: string | null;
+  displayStatus?: string | null;
+  createdAt?: string | null;
+  inTransitAt?: string | null;
+  deliveredAt?: string | null;
+  estimatedDeliveryAt?: string | null;
+  trackingInfo?: Array<{ number?: string | null; company?: string | null; url?: string | null }>;
+  fulfillmentLineItems?: { edges?: Array<{ node?: { quantity?: number; lineItem?: { id?: string } } }> };
+};
+
 export async function POST(request: NextRequest) {
   try {
     const { orderNumber, email } = await request.json();
@@ -46,7 +58,13 @@ export async function POST(request: NextRequest) {
                       currencyCode
                     }
                   }
+                  cancelledAt
                   displayFulfillmentStatus
+                  displayFinancialStatus
+                  tags
+                  subtotalPriceSet { shopMoney { amount } }
+                  totalShippingPriceSet { shopMoney { amount } }
+                  totalDiscountsSet { shopMoney { amount } }
                   shippingAddress {
                     firstName
                     lastName
@@ -57,11 +75,21 @@ export async function POST(request: NextRequest) {
                     zip
                     country
                   }
-                  fulfillments(first: 5) {
+                  fulfillments(first: 10) {
+                    id
+                    status
+                    displayStatus
+                    createdAt
+                    inTransitAt
+                    deliveredAt
+                    estimatedDeliveryAt
                     trackingInfo(first: 5) {
                       number
                       company
                       url
+                    }
+                    fulfillmentLineItems(first: 50) {
+                      edges { node { quantity lineItem { id } } }
                     }
                   }
                   lineItems(first: 50) {
@@ -92,6 +120,8 @@ export async function POST(request: NextRequest) {
         const orderNode = data?.orders?.edges?.[0]?.node;
 
         if (orderNode?.email && orderNode.email.toLowerCase() === email.trim().toLowerCase()) {
+          const tags: string[] = Array.isArray(orderNode.tags) ? orderNode.tags : [];
+          const money = (set: { shopMoney?: { amount?: string | null } } | null | undefined) => (set?.shopMoney?.amount != null ? String(set.shopMoney.amount) : null);
           const mappedOrder = {
             id: orderNode.id,
             orderNumber: orderNode.name,
@@ -101,9 +131,26 @@ export async function POST(request: NextRequest) {
               amount: orderNode.totalPriceSet?.shopMoney?.amount || '0',
               currencyCode: orderNode.totalPriceSet?.shopMoney?.currencyCode || 'INR'
             },
+            cancelledAt: orderNode.cancelledAt || null,
             fulfillmentStatus: orderNode.displayFulfillmentStatus,
+            financialStatus: orderNode.displayFinancialStatus || null,
+            // Checkout tags cash-on-delivery orders "cod" and paid orders "rzp-<payment id>".
+            paymentMethod: tags.includes('cod') ? 'cod' : tags.some((t) => t.startsWith('rzp-')) ? 'online' : null,
+            subtotal: money(orderNode.subtotalPriceSet),
+            shipping: money(orderNode.totalShippingPriceSet),
+            discount: money(orderNode.totalDiscountsSet),
             shippingAddress: orderNode.shippingAddress,
-            trackingInfo: orderNode.fulfillments?.[0]?.trackingInfo?.[0] || null,
+            shipments: (orderNode.fulfillments || []).map((f: AdminFulfillment) => ({
+              id: f.id,
+              status: f.status || null,
+              displayStatus: f.displayStatus || null,
+              createdAt: f.createdAt || null,
+              inTransitAt: f.inTransitAt || null,
+              deliveredAt: f.deliveredAt || null,
+              estimatedDeliveryAt: f.estimatedDeliveryAt || null,
+              tracking: (f.trackingInfo || []).map((t) => ({ number: t.number || null, company: t.company || null, url: t.url || null })),
+              items: (f.fulfillmentLineItems?.edges || []).map((e) => ({ lineItemId: e.node?.lineItem?.id, quantity: e.node?.quantity || 0 })),
+            })),
             lineItems: {
               edges: orderNode.lineItems?.edges?.map((itemEdge: any) => {
                 const itemNode = itemEdge.node;

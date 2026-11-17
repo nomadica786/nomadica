@@ -75,7 +75,10 @@ export async function POST(request: NextRequest) {
     throw new CheckoutError('Unknown checkout action');
   } catch (error) {
     if (error instanceof CheckoutError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+      return NextResponse.json(
+        { success: false, error: error.message, ...(error.field ? { field: error.field } : {}) },
+        { status: error.status }
+      );
     }
     if (error instanceof PaymentNeedsReviewError) {
       console.error('[checkout] PAYMENT NEEDS MANUAL REVIEW:', error.message);

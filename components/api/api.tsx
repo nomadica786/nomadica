@@ -214,6 +214,21 @@ export const api = {
     },
 
     /**
+     * Cancel one item (or some of its quantity) from the customer's own order, before it ships.
+     * Throws the server's message on failure.
+     */
+    cancelItem: async (orderId: string, itemId: string, quantity: number, reason: string, note?: string) => {
+      const response = await fetch(`${API_BASE_URL}/api/orders/${encodeURIComponent(orderId)}/items/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId, quantity, reason, note }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not cancel this item. Please try again.');
+      return data;
+    },
+
+    /**
      * Track order by order number and email (public endpoint)
      */
     track: async (orderNumber: string, email: string) => {

@@ -42,3 +42,30 @@ export const FreeShippingIcon = () => (
     <circle cx="17.5" cy="17" r="2" />
   </svg>
 );
+
+/**
+ * The store's promises as real text (replaces the features image). Free shipping is
+ * shown with its threshold from POLICY.
+ */
+export function TrustBadges({ freeShippingFrom }: { freeShippingFrom: string }) {
+  const items = [
+    { icon: <ThoughtfulIcon />, label: "Thoughtful designs" },
+    { icon: <QualityIcon />, label: "Quality assured" },
+    { icon: <SecureIcon />, label: "Secure payments" },
+    { icon: <IndiaIcon />, label: "Made in India" },
+    { icon: <FreeShippingIcon />, label: `Free shipping over ${freeShippingFrom}` },
+  ];
+  return (
+    <ul
+      aria-label="Why shop with Nomadica"
+      style={{ listStyle: "none", padding: "1rem 0.5rem", margin: "0 0 2rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: "0.75rem", backgroundColor: "#FFFFFF", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0, 0, 0, 0.04)" }}
+    >
+      {items.map((item) => (
+        <li key={item.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.375rem", textAlign: "center", fontFamily: "'Montserrat', sans-serif", fontSize: "0.75rem", fontWeight: 600, color: "#1C3F30", lineHeight: 1.3 }}>
+          <span aria-hidden="true">{item.icon}</span>
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -14,6 +14,7 @@ import { getRazorpay } from '@/lib/checkout/razorpay';
 import { withLock } from '@/lib/checkout/lock';
 import { CheckoutError } from '@/lib/checkout/validation';
 import { devSamplesEnabled } from '@/lib/devMocks';
+import { SITE } from '@/lib/site';
 import {
   CANCEL_NOTE_MAX,
   CancelResult,
@@ -29,9 +30,9 @@ export interface CancelRequest {
   note?: string;
 }
 
-const NOT_CANCELLABLE =
+export const NOT_CANCELLABLE =
   "This order is already being packed or has shipped, so it can't be cancelled here. " +
-  'Please contact support@nomadica.in and we will help you return it.';
+  `Please contact ${SITE.supportEmail} and we will help you return it.`;
 
 /** Validates the reason and builds the staff note saved on the Shopify order. */
 export function staffNoteFor(reason: string, note?: string): string {
@@ -41,72 +42,91 @@ export function staffNoteFor(reason: string, note?: string): string {
   return `Cancelled by the customer on the website. Reason: ${label}${extra ? `. Customer note: ${extra}` : ''}`;
 }
 
+export type AdminClient = NonNullable<ReturnType<typeof getAdminClient>>;
+
+/**
+ * Checks the order is in the signed-in customer's own order list and returns the admin
+ * client with the order's admin ID. Throws 404 for anyone else's order.
+ */
+export async function ownedOrder(customerAccessToken: string, orderId: string): Promise<{ admin: AdminClient; adminId: string }> {
+  const own = (await fetchCustomerOrders(customerAccessToken)).find((e) => e.node.id === orderId);
+  if (!own) throw new CheckoutError('Order not found', 404);
+  const admin = getAdminClient();
+  if (!admin) throw new CheckoutError('Order system is not configured', 503);
+  // Storefront order IDs carry a `?key=` suffix; the admin API wants the bare ID.
+  return { admin, adminId: orderId.split('?')[0] };
+}
+
+/** Lock key shared by whole-order and single-item cancels, so they never run at the same time. */
+export const cancelLockKey = (adminId: string) => `cancel:${adminId}`;
+
 export async function cancelCustomerOrder(req: CancelRequest): Promise<CancelResult> {
   const staffNote = staffNoteFor(req.reason, req.note);
   if (devSamplesEnabled()) return cancelDevOrder(req.orderId);
 
   // 1. Only the customer's own orders.
-  const own = (await fetchCustomerOrders(req.customerAccessToken)).find((e) => e.node.id === req.orderId);
-  if (!own) throw new CheckoutError('Order not found', 404);
+  const { admin, adminId } = await ownedOrder(req.customerAccessToken, req.orderId);
+  return withLock(cancelLockKey(adminId), () => cancelOrderLocked(admin, adminId, staffNote, req.reason));
+}
 
-  const admin = getAdminClient();
-  if (!admin) throw new CheckoutError('Order system is not configured', 503);
-  // Storefront order IDs carry a `?key=` suffix; the admin API wants the bare ID.
-  const adminId = req.orderId.split('?')[0];
+/** Cancels the whole order. Call only while holding the order's cancel lock. */
+export async function cancelOrderLocked(
+  admin: AdminClient,
+  adminId: string,
+  staffNote: string,
+  reason: string
+): Promise<CancelResult> {
+  // 2. Shopify's current state, not the customer's possibly stale page.
+  const data = await admin.request(
+    `query CancelCheck($id: ID!) {
+      order(id: $id) { id name cancelledAt displayFulfillmentStatus displayFinancialStatus tags }
+    }`,
+    { id: adminId }
+  );
+  const order = data?.order;
+  if (!order) throw new CheckoutError('Order not found', 404);
 
-  return withLock(`cancel:${adminId}`, async () => {
-    // 2. Shopify's current state, not the customer's possibly stale page.
-    const data = await admin.request(
-      `query CancelCheck($id: ID!) {
-        order(id: $id) { id name cancelledAt displayFulfillmentStatus displayFinancialStatus tags }
-      }`,
-      { id: adminId }
-    );
-    const order = data?.order;
-    if (!order) throw new CheckoutError('Order not found', 404);
+  const paymentId = paymentIdFromTags(order.tags);
+  const paidOnline = !!paymentId && order.displayFinancialStatus !== 'PENDING';
 
-    const paymentId = paymentIdFromTags(order.tags);
-    const paidOnline = !!paymentId && order.displayFinancialStatus !== 'PENDING';
-
-    if (order.cancelledAt) {
-      // Already cancelled (e.g. a second click, or by staff). Retry a refund that failed earlier.
-      const refund = paidOnline ? await refundPayment(paymentId!, order.name, req.reason) : { outcome: 'none' as const };
-      return { orderNumber: order.name, refund: refund.outcome, refundAmount: refund.amount };
-    }
-    if (!canCustomerCancel({ fulfillmentStatus: order.displayFulfillmentStatus })) {
-      throw new CheckoutError(NOT_CANCELLABLE, 409);
-    }
-
-    // 3. Cancel in Shopify. For a paid order Shopify also records the refund against the
-    //    order's own (manual) payment record; the money itself moves through Razorpay below.
-    const variables: Record<string, unknown> = {
-      orderId: adminId,
-      reason: 'CUSTOMER',
-      restock: true,
-      notifyCustomer: true,
-      staffNote,
-    };
-    if (paidOnline) variables.refundMethod = { originalPaymentMethodsRefund: true };
-
-    const result = await admin.request(
-      `mutation CancelOrder($orderId: ID!, $reason: OrderCancelReason!, $restock: Boolean!, $notifyCustomer: Boolean, $staffNote: String, $refundMethod: OrderCancelRefundMethodInput) {
-        orderCancel(orderId: $orderId, reason: $reason, restock: $restock, notifyCustomer: $notifyCustomer, staffNote: $staffNote, refundMethod: $refundMethod) {
-          job { id }
-          orderCancelUserErrors { code field message }
-        }
-      }`,
-      variables
-    );
-    const errors: Array<{ message?: string }> = result?.orderCancel?.orderCancelUserErrors || [];
-    if (errors.length > 0 || !result?.orderCancel?.job) {
-      console.error('[cancel] orderCancel failed:', errors.map((e) => e.message).join('; ') || 'no job returned');
-      throw new CheckoutError('We could not cancel your order right now. Please try again or contact support.', 502);
-    }
-
-    // 4. Refund online payments.
-    const refund = paidOnline ? await refundPayment(paymentId!, order.name, req.reason) : { outcome: 'none' as const };
+  if (order.cancelledAt) {
+    // Already cancelled (e.g. a second click, or by staff). Retry a refund that failed earlier.
+    const refund = paidOnline ? await refundPayment(paymentId!, order.name, reason) : { outcome: 'none' as const };
     return { orderNumber: order.name, refund: refund.outcome, refundAmount: refund.amount };
-  });
+  }
+  if (!canCustomerCancel({ fulfillmentStatus: order.displayFulfillmentStatus })) {
+    throw new CheckoutError(NOT_CANCELLABLE, 409);
+  }
+
+  // 3. Cancel in Shopify. For a paid order Shopify also records the refund against the
+  //    order's own (manual) payment record; the money itself moves through Razorpay below.
+  const variables: Record<string, unknown> = {
+    orderId: adminId,
+    reason: 'CUSTOMER',
+    restock: true,
+    notifyCustomer: true,
+    staffNote,
+  };
+  if (paidOnline) variables.refundMethod = { originalPaymentMethodsRefund: true };
+
+  const result = await admin.request(
+    `mutation CancelOrder($orderId: ID!, $reason: OrderCancelReason!, $restock: Boolean!, $notifyCustomer: Boolean, $staffNote: String, $refundMethod: OrderCancelRefundMethodInput) {
+      orderCancel(orderId: $orderId, reason: $reason, restock: $restock, notifyCustomer: $notifyCustomer, staffNote: $staffNote, refundMethod: $refundMethod) {
+        job { id }
+        orderCancelUserErrors { code field message }
+      }
+    }`,
+    variables
+  );
+  const errors: Array<{ message?: string }> = result?.orderCancel?.orderCancelUserErrors || [];
+  if (errors.length > 0 || !result?.orderCancel?.job) {
+    console.error('[cancel] orderCancel failed:', errors.map((e) => e.message).join('; ') || 'no job returned');
+    throw new CheckoutError('We could not cancel your order right now. Please try again or contact support.', 502);
+  }
+
+  // 4. Refund online payments.
+  const refund = paidOnline ? await refundPayment(paymentId!, order.name, reason) : { outcome: 'none' as const };
+  return { orderNumber: order.name, refund: refund.outcome, refundAmount: refund.amount };
 }
 
 export function paymentIdFromTags(tags: unknown): string | null {
@@ -115,17 +135,23 @@ export function paymentIdFromTags(tags: unknown): string | null {
   return tag ? tag.slice(4) : null;
 }
 
-/** Refunds whatever is left of a Razorpay payment. Never throws: failures are logged for staff. */
-async function refundPayment(
+/**
+ * Refunds a Razorpay payment: `amountPaise` if given (never more than is left), otherwise
+ * whatever is left. Never throws: failures are logged for staff to refund by hand.
+ */
+export async function refundPayment(
   paymentId: string,
   orderName: string,
-  reason: string
+  reason: string,
+  amountPaise?: number
 ): Promise<{ outcome: RefundOutcome; amount?: number }> {
   try {
     const { client } = getRazorpay();
     const payment = await client.payments.fetch(paymentId);
-    const remaining = Number(payment.amount) - Number(payment.amount_refunded || 0);
-    if (remaining <= 0) return { outcome: 'already_refunded' };
+    const left = Number(payment.amount) - Number(payment.amount_refunded || 0);
+    if (left <= 0) return { outcome: 'already_refunded' };
+    const remaining = amountPaise === undefined ? left : Math.min(left, Math.round(amountPaise));
+    if (remaining <= 0) return { outcome: 'none' };
     if (payment.status !== 'captured') {
       throw new Error(`payment is ${payment.status}, not captured`);
     }
