@@ -4,7 +4,7 @@ import { STOREFRONT_QUERIES } from '@/lib/shopify/queries';
 import { getEnvironment } from '@/utils/env';
 import { MOCK_COLLECTIONS, formatCollectionGraphQL } from '@/utils/mockData';
 import { NextResponse, NextRequest } from 'next/server';
-import { isDevelopment } from '@/lib/devMocks';
+import { catalogSamplesAllowed } from '@/lib/devMocks';
 
 export async function GET(
   request: NextRequest,
@@ -28,7 +28,7 @@ export async function GET(
   }
 
   // Sample data is for local development only; production shows an error instead of fake items.
-  if (!isDevelopment) {
+  if (!catalogSamplesAllowed()) {
     return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 

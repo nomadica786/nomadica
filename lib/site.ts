@@ -12,6 +12,12 @@ export const SITE = {
   supportEmail: 'support@nomadica.in',
   /** Customer support response time, as stated on the contact page. */
   supportResponse: '24–48 business hours',
+  /**
+   * Show sample products on the live site while no Shopify keys are set (checkout off,
+   * "Demo preview" banner). Turns itself off once the keys are added; set to false to
+   * show the "couldn't load" messages instead.
+   */
+  demoPreview: true,
 
   // ---- Needed from the store owner (hidden until set) ----
   /** e.g. '+91 98xxxxxxxx' */

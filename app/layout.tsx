@@ -2,6 +2,7 @@ import "./globals.css";
 import { Metadata } from "next";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import DemoBanner from "@/components/layout/DemoBanner";
 import ClientLayout from "./ClientLayout";
 import { constructRootMetadata } from "@/lib/seo/metadata";
 import { getOrganizationSchema } from "@/lib/schema/organization";
@@ -52,6 +53,7 @@ export default function RootLayout({
         <JsonLd schema={organizationSchema} />
         <JsonLd schema={websiteSchema} />
         <ClientLayout>
+          <DemoBanner />
           <Navbar />
           <main id="main" tabIndex={-1}>
             {children}

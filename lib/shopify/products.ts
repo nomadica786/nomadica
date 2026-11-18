@@ -1,7 +1,7 @@
 import { ShopifyStorefrontClient } from './client';
 import { STOREFRONT_QUERIES } from './queries';
 import { MOCK_COLLECTIONS, MOCK_PRODUCTS, formatCollectionGraphQL, formatProductGraphQL, type MockProduct } from '@/utils/mockData';
-import { isDevelopment } from '@/lib/devMocks';
+import { catalogSamplesAllowed } from '@/lib/devMocks';
 import { getEnvironment } from '@/utils/env';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -51,7 +51,7 @@ export async function getProductByHandle(handle: string) {
   }
 
   // Sample products are for local development only.
-  if (!isDevelopment) return null;
+  if (!catalogSamplesAllowed()) return null;
   const mockProduct = MOCK_PRODUCTS.find(p => p.handle === handle);
   if (mockProduct) {
     return formatProductGraphQL(mockProduct);
@@ -68,7 +68,7 @@ export async function getProductHandleById(id: string): Promise<string | null> {
   } catch (error) {
     console.error(`Failed to look up product ${id}:`, error);
   }
-  if (!isDevelopment) return null;
+  if (!catalogSamplesAllowed()) return null;
   return MOCK_PRODUCTS.find((p) => p.id === id)?.handle ?? null;
 }
 
@@ -85,7 +85,7 @@ export async function getProductRecommendations(productId: string, limit = 8): P
   } catch (error) {
     console.error(`Failed to fetch recommendations for ${productId}:`, error);
   }
-  if (!isDevelopment || isStoreConfigured()) return [];
+  if (!catalogSamplesAllowed() || isStoreConfigured()) return [];
   const current = MOCK_PRODUCTS.find((p) => p.id === productId);
   if (!current) return [];
   const related = MOCK_PRODUCTS.filter(
@@ -117,7 +117,7 @@ export async function getCollectionByHandle(
     console.error(`Failed to fetch live collection handle ${handle}:`, error);
   }
   // Sample collections are for local development without a store only.
-  if (!isDevelopment || isStoreConfigured()) return null;
+  if (!catalogSamplesAllowed() || isStoreConfigured()) return null;
   const mock = MOCK_COLLECTIONS.find((c) => c.handle === handle);
   if (!mock) return null;
   const formatted = formatCollectionGraphQL(mock);
@@ -218,7 +218,7 @@ export async function fetchProductPage(req: ProductPageRequest): Promise<Product
     };
   }
 
-  if (!isDevelopment) throw new Error('Store is not configured');
+  if (!catalogSamplesAllowed()) throw new Error('Store is not configured');
   return mockProductPage(req, first);
 }
 
@@ -358,7 +358,7 @@ export async function getAllStorefrontProducts(first: number = 50) {
     console.error("Failed to fetch all storefront products:", error);
   }
   // Sample products in local development without a store, so colour swatches work there too.
-  if (isDevelopment && !isStoreConfigured()) {
+  if (catalogSamplesAllowed() && !isStoreConfigured()) {
     return MOCK_PRODUCTS.slice(0, first).map((p) => ({ node: formatProductGraphQL(p) }));
   }
   return [];

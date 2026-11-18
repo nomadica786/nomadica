@@ -102,7 +102,7 @@ export const MOCK_ARTICLES: ShopifyArticle[] = [
     publishedAt: "2026-06-04T14:15:00Z",
     authorV2: { name: "Sarah Jenkins" },
     image: {
-      url: "https://images.unsplash.com/photo-1472214222541-d510753a8707?auto=format&fit=crop&w=1200&q=80",
+      url: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80",
       altText: "Utah red rock canyons"
     },
     tags: ["Destinations", "USA", "Adventure"]

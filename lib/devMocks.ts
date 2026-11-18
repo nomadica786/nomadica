@@ -1,8 +1,10 @@
 // lib/devMocks.ts
 //
-// Sample data used ONLY in local development (NODE_ENV !== 'production') when the
-// store is not configured. Production code paths must never return these.
+// Sample data used in local development (NODE_ENV !== 'production') when the store is
+// not configured. In production, only the catalog and bag may use samples, and only in
+// the demo preview (see demoPreviewEnabled). Orders, accounts and checkout never do.
 import { MOCK_ORDERS } from '@/utils/mockData';
+import { SITE } from '@/lib/site';
 
 export const isDevelopment = process.env.NODE_ENV !== 'production';
 
@@ -14,6 +16,21 @@ export function isStorefrontConfigured(): boolean {
 /** Dev sample mode: development build with no Shopify Storefront credentials. */
 export function devSamplesEnabled(): boolean {
   return isDevelopment && !isStorefrontConfigured();
+}
+
+/**
+ * Demo preview: a production deploy (e.g. Vercel) with no Shopify credentials yet, and
+ * SITE.demoPreview switched on. Shoppers can browse sample products and use the bag, but
+ * checkout and accounts stay off and a banner says it's a preview. It switches itself off
+ * as soon as the Shopify keys are added, so real products always win.
+ */
+export function demoPreviewEnabled(): boolean {
+  return !isDevelopment && SITE.demoPreview && !isStorefrontConfigured();
+}
+
+/** Sample products, collections and bag: local development, or the demo preview. */
+export function catalogSamplesAllowed(): boolean {
+  return isDevelopment || demoPreviewEnabled();
 }
 
 export function mockOrderEdges() {

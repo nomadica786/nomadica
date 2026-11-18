@@ -5,7 +5,7 @@ import { getEnvironment } from '@/utils/env';
 import { MOCK_PRODUCTS } from '@/utils/mockData';
 import { cookies } from 'next/headers';
 import { NextResponse, NextRequest } from 'next/server';
-import { isDevelopment } from '@/lib/devMocks';
+import { catalogSamplesAllowed } from '@/lib/devMocks';
 import { cartPricing, loadServerCart, serverCartFromShopify, ServerCart } from '@/lib/checkout/serverCart';
 
 /** The server's price summary for the cart pages, or null for an empty cart. */
@@ -46,7 +46,7 @@ export async function GET(
   }
 
   // Sample data is for local development only; production shows an error instead of fake items.
-  if (!isDevelopment) {
+  if (!catalogSamplesAllowed()) {
     return NextResponse.json({ error: 'Store data is temporarily unavailable' }, { status: 503 });
   }
 

@@ -18,8 +18,13 @@ import { CheckoutError, readShipping, verifySignature } from '@/lib/checkout/val
 import { confirmOrderTotal, createShopifyOrder, recordDevOrder } from '@/lib/checkout/orders';
 import { fulfillPaidOrder, getRazorpay, orderNotes, PaymentNeedsReviewError } from '@/lib/checkout/razorpay';
 import { LockBusyError } from '@/lib/checkout/lock';
+import { demoPreviewEnabled } from '@/lib/devMocks';
 
 export async function POST(request: NextRequest) {
+  // The demo preview shows sample products only: nothing can be bought or paid for.
+  if (demoPreviewEnabled()) {
+    return NextResponse.json({ error: 'Checkout is turned off in this demo preview.' }, { status: 503 });
+  }
   try {
     const body = await request.json().catch(() => ({}));
     const action = body?.action;
