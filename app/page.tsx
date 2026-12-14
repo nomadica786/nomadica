@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import { constructMetadata } from "@/lib/seo/metadata";
 import HomeClient from "@/components/home/HomeClient";
+import { getHomeBanners } from "@/lib/shopify/content";
 
 export const metadata: Metadata = constructMetadata({
   title: "Nomadica | Premium Travel Lifestyle Apparel & Adventure Wear",
@@ -13,6 +14,10 @@ export const metadata: Metadata = constructMetadata({
   path: "/",
 });
 
-export default function HomePage() {
-  return <HomeClient />;
+// Banners are edited in Shopify Admin; the page re-reads them at most once a minute.
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const banners = await getHomeBanners();
+  return <HomeClient banners={banners} />;
 }

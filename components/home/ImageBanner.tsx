@@ -3,6 +3,7 @@ import Image from "next/image";
 
 export function ImageBanner({
   image,
+  mobileImage,
   href,
   label,
   alt = "",
@@ -10,6 +11,8 @@ export function ImageBanner({
   minHeightClass = "min-h-[110px] sm:min-h-[180px] md:min-h-[220px] lg:min-h-[300px] xl:min-h-[370px] 2xl:min-h-[450px]",
 }: {
   image: string;
+  /** Optional portrait crop shown on phones instead of `image`. */
+  mobileImage?: string;
   href: string;
   /** Accessible name for the link: where it goes, e.g. "Watch our travel stories". */
   label: string;
@@ -21,8 +24,8 @@ export function ImageBanner({
 }) {
   return (
     <section
-      className={`relative w-full overflow-hidden bg-black ${minHeightClass}`}
-      style={{ aspectRatio: aspect }}
+      className={`image-banner relative w-full overflow-hidden bg-black ${mobileImage ? "image-banner-mobile" : minHeightClass}`}
+      style={{ ["--banner-aspect" as string]: aspect.replace("/", " / ") }}
     >
       <Link
         href={href}
@@ -35,10 +38,23 @@ export function ImageBanner({
           alt={alt}
           fill
           sizes="100vw"
+          className={mobileImage ? "hidden md:block" : undefined}
           style={{ objectFit: "cover", objectPosition: "center" }}
         />
+        {mobileImage && (
+          <Image
+            src={mobileImage}
+            alt={alt}
+            fill
+            sizes="100vw"
+            className="md:hidden"
+            style={{ objectFit: "cover", objectPosition: "center" }}
+          />
+        )}
       </Link>
       <style>{`
+        .image-banner { aspect-ratio: var(--banner-aspect); }
+        @media (max-width: 767px) { .image-banner-mobile { aspect-ratio: 4 / 5; } }
         .home-banner-link:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -6px; box-shadow: inset 0 0 0 8px #6B4E37; }
       `}</style>
     </section>

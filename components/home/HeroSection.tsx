@@ -3,38 +3,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import type { Banner } from "@/lib/shopify/content";
 
 /**
- * The banner artwork has its headline baked into the image, so each slide repeats that
- * headline as real text (for screen readers and search engines) and describes the
- * photo in `alt`. If new artwork is made without baked-in text, the headline can be
- * shown visibly instead of with `sr-only`.
+ * Slides come from the "banner" metaobjects in Shopify (placement "hero"), or the built-in
+ * artwork until those exist. The artwork has its headline baked in, so each slide repeats
+ * the banner title as real text for screen readers and search engines.
  */
-const SLIDES = [
-  {
-    src: "/Main Banner 1.jpg",
-    headline: "Wear your journey",
-    subline: "Travel-inspired T-shirts",
-    alt: "Three Nomadica travel T-shirts displayed at a riverside campsite beside a vintage camper van",
-  },
-  {
-    src: "/Main Banner 2.jpg",
-    headline: "Travel beyond limits with Nomadica",
-    subline: "Apparel for modern explorers",
-    alt: "A traveller in a sun hat looking out over a turquoise bay and a green island",
-  },
-  {
-    src: "/Main Banner 4.jpg",
-    headline: "Go where others only dream",
-    subline: "Apparel for modern explorers",
-    alt: "A glowing igloo under the northern lights in a snowy mountain valley",
-  },
-] as const;
-
 const INTERVAL_MS = 6000;
 const SWIPE_THRESHOLD_PX = 40;
 
-export function HeroSection() {
+export function HeroSection({ slides }: { slides: Banner[] }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   // Paused by the shopper with the pause button.
   const [userPaused, setUserPaused] = useState(false);
@@ -42,7 +21,9 @@ export function HeroSection() {
   const [interacting, setInteracting] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const touchStartX = useRef<number | null>(null);
-  const count = SLIDES.length;
+  const count = slides.length;
+  // Phones get the taller crop when every slide has one.
+  const mobileCrop = count > 0 && slides.every((s) => !!s.mobileImage);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -113,6 +94,8 @@ export function HeroSection() {
         .hero-ctrl:focus-visible, .hero-cta:focus-visible, .hero-slide-link:focus-visible {
           outline: 3px solid #FFFFFF; outline-offset: 2px; box-shadow: 0 0 0 5px #6B4E37;
         }
+        .hero-frame { aspect-ratio: 2000 / 695; }
+        @media (max-width: 767px) { .hero-frame-mobile { aspect-ratio: 4 / 5; } }
         .hero-ctrl { transition: transform 0.2s ease; }
         .hero-ctrl:hover { transform: scale(1.08); }
         .hero-cta { background-color: #6B4E37; transition: background-color 0.2s ease; }
@@ -123,8 +106,8 @@ export function HeroSection() {
       `}</style>
 
       <div
-        className="min-h-[140px] sm:min-h-[250px] md:min-h-[400px] lg:min-h-[450px]"
-        style={{ position: "relative", width: "100%", aspectRatio: "2000/695", overflow: "hidden" }}
+        className={`hero-frame${mobileCrop ? " hero-frame-mobile" : ""} min-h-[140px] sm:min-h-[250px] md:min-h-[400px] lg:min-h-[450px]`}
+        style={{ position: "relative", width: "100%", overflow: "hidden" }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
         onTouchCancel={() => { touchStartX.current = null; setInteracting(false); }}
@@ -140,11 +123,11 @@ export function HeroSection() {
             transition: "transform 1.0s cubic-bezier(0.4, 0, 0.2, 1)",
           }}
         >
-          {SLIDES.map((slide, index) => {
+          {slides.map((slide, index) => {
             const active = index === currentSlide;
             return (
               <div
-                key={slide.src}
+                key={slide.id}
                 role="group"
                 aria-roledescription="slide"
                 aria-label={`${index + 1} of ${count}`}
@@ -153,20 +136,32 @@ export function HeroSection() {
                 style={{ position: "relative", width: `${100 / count}%`, height: "100%", flexShrink: 0 }}
               >
                 <Link
-                  href="/shop"
+                  href={slide.href}
                   className="hero-slide-link"
                   style={{ position: "absolute", inset: 0, display: "block" }}
                 >
                   <Image
-                    src={slide.src}
+                    src={slide.desktopImage}
                     alt={slide.alt}
                     fill
                     {...(index === 0 ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}
                     sizes="100vw"
+                    className={mobileCrop ? "hidden md:block" : undefined}
                     style={{ objectFit: "cover", objectPosition: "center" }}
                   />
+                  {mobileCrop && slide.mobileImage && (
+                    <Image
+                      src={slide.mobileImage}
+                      alt={slide.alt}
+                      fill
+                      {...(index === 0 ? { loading: "eager" as const } : {})}
+                      sizes="100vw"
+                      className="md:hidden"
+                      style={{ objectFit: "cover", objectPosition: "center" }}
+                    />
+                  )}
                   <span className="sr-only">
-                    {slide.headline}. {slide.subline}. Shop the collection.
+                    {slide.title ? `${slide.title}. ` : ""}Shop the collection.
                   </span>
                 </Link>
               </div>
@@ -233,15 +228,15 @@ export function HeroSection() {
             zIndex: 20,
           }}
         >
-          {SLIDES.map((slide, index) => {
+          {slides.map((slide, index) => {
             const active = currentSlide === index;
             return (
               <button
-                key={slide.src}
+                key={slide.id}
                 type="button"
                 className="hero-ctrl"
                 onClick={() => goTo(index)}
-                aria-label={`Go to slide ${index + 1}: ${slide.headline}`}
+                aria-label={`Go to slide ${index + 1}${slide.title ? `: ${slide.title}` : ""}`}
                 aria-current={active ? "true" : undefined}
                 style={{
                   width: "44px",

@@ -13,6 +13,7 @@ import { TickerStrip } from "@/components/home/TickerStrip";
 import { JournalSection } from "@/components/home/JournalSection";
 import { AboutSection } from "@/components/home/AboutSection";
 import { JourneyBanner } from "@/components/home/JourneyBanner";
+import type { HomeBanners } from "@/lib/shopify/content";
 
 // The home page still loads its data in the browser (the API helpers call this app's
 // own /api routes), but every request now runs in parallel and each section shows its
@@ -55,7 +56,9 @@ function mapProductNode(node: Json) {
   };
 }
 
-export default function HomeClient() {
+export default function HomeClient({ banners }: { banners: HomeBanners }) {
+  const mid1 = banners.mid_banner_1;
+  const mid2 = banners.mid_banner_2;
   const [loading, setLoading] = useState(true);
   const [collections, setCollections] = useState<Json[]>([]);
   const [collectionsError, setCollectionsError] = useState(false);
@@ -199,7 +202,7 @@ export default function HomeClient() {
       <h1 className="sr-only">Nomadica: travel-inspired apparel</h1>
 
       {/* 1. Hero */}
-      <HeroSection />
+      <HeroSection slides={banners.hero} />
 
       {/* 2. Collections */}
       <CollectionsSection collections={collections} loading={loading} error={collectionsError} onRetry={retry} />
@@ -230,13 +233,15 @@ export default function HomeClient() {
       />
 
       {/* 5. Banner 1 + ticker */}
-      <ImageBanner
-        image="/youtube shorts banner 1.jpg"
-        href="/brand/story"
-        label="Explore the world: every journey tells a story. Read the Nomadica story"
+      {mid1 && <ImageBanner
+        image={mid1.desktopImage}
+        mobileImage={mid1.mobileImage}
+        href={mid1.href}
+        label={mid1.title || "Read the Nomadica story"}
+        alt={mid1.alt}
         aspect="2000/923"
         minHeightClass="min-h-[170px] sm:min-h-[290px] md:min-h-[350px] lg:min-h-[470px] xl:min-h-[590px] 2xl:min-h-[700px]"
-      />
+      />}
       <TickerStrip />
 
       {/* 6–7. Collections (Shopify titles, fixed order from CollectionsSection) */}
@@ -251,7 +256,7 @@ export default function HomeClient() {
       {renderCollection(3, { backgroundImage: "/beach-bg.jpg" })}
 
       {/* 11. Banner 2 */}
-      <ImageBanner image="/Home-Banner2.jpg" href="/shop" label="Shop all Nomadica travel apparel" />
+      {mid2 && <ImageBanner image={mid2.desktopImage} mobileImage={mid2.mobileImage} href={mid2.href} label={mid2.title || "Shop all Nomadica travel apparel"} alt={mid2.alt} />}
 
       {/* 12. Collection */}
       {renderCollection(4, { backgroundColor: "#FFFFFF" })}
