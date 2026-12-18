@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import { constructMetadata } from "@/lib/seo/metadata";
 import HomeClient from "@/components/home/HomeClient";
-import { getHomeBanners } from "@/lib/shopify/content";
+import { getPageSections } from "@/lib/content/read";
 
 export const metadata: Metadata = constructMetadata({
   title: "Nomadica | Premium Travel Lifestyle Apparel & Adventure Wear",
@@ -14,10 +14,9 @@ export const metadata: Metadata = constructMetadata({
   path: "/",
 });
 
-// Banners are edited in Shopify Admin; the page re-reads them at most once a minute.
-export const revalidate = 60;
-
+// Sections are edited in /admin. Saving there expires the cached layout straight away
+// (see lib/content/read.ts); otherwise it is re-read at most once an hour.
 export default async function HomePage() {
-  const banners = await getHomeBanners();
-  return <HomeClient banners={banners} />;
+  const sections = await getPageSections("home");
+  return <HomeClient sections={sections} />;
 }

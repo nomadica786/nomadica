@@ -1,0 +1,252 @@
+"use client";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  Alert, Box, Button, Card, CardActionArea, CardContent, Dialog, DialogActions, DialogContent, DialogContentText,
+  DialogTitle, IconButton, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography,
+} from "@mui/material";
+import { GripVertical, LayoutTemplate, Plus } from "lucide-react";
+import { ShowSwitch } from "./fields";
+import { ActionsHeader, DARK, ListCard, RowActions, ShownHeader, SrOnly, TABLE_SX, Thumb, from } from "./ListTable";
+import { SECTION_INFO, SECTION_TYPES, type SectionType } from "@/lib/content/sections";
+import { createSection, deleteSection, importDefaultLayout, reorderSections, setSectionActive, type ActionResult } from "../actions";
+
+export type ListedSection = { id: string; type: SectionType; position: number; is_active: boolean; data: Record<string, unknown> };
+type Notice = { kind: "success" | "error"; text: string };
+
+/** A one-line description and a thumbnail, so staff recognise each section in the list. */
+function describe(s: ListedSection): { title: string; detail: string; thumb?: string } {
+  const info = SECTION_INFO[s.type] ?? { label: s.type };
+  const d = s.data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  switch (s.type) {
+    case "hero_slider":
+      return { title: info.label, detail: `${d.slides?.length ?? 0} slide(s)`, thumb: d.slides?.[0]?.image };
+    case "image_banner":
+      return { title: info.label, detail: d.label || "No title yet", thumb: d.image };
+    case "image_grid":
+      return { title: info.label, detail: d.title || `${d.tiles?.length ?? 0} images`, thumb: d.tiles?.[0]?.image };
+    case "product_row": {
+      const source = d.source === "new" ? "New arrivals" : d.source === "best" ? "Best sellers"
+        : d.collectionHandle ? `Collection: ${d.collectionHandle}` : `Collection no. ${(d.collectionSlot ?? 0) + 1}`;
+      return { title: d.title || info.label, detail: source };
+    }
+    case "text_block":
+      return { title: info.label, detail: d.heading || "No heading yet" };
+    case "video_row":
+      return { title: info.label, detail: `${d.title || "Untitled"} · ${d.videos?.length ?? 0} video(s)` };
+    default:
+      return { title: info.label, detail: info.help ?? "" };
+  }
+}
+
+function Row({ s, busy, onToggle, onDelete }: { s: ListedSection; busy: boolean; onToggle: () => void; onDelete: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: s.id });
+  const { title, detail, thumb } = describe(s);
+  const info = SECTION_INFO[s.type];
+  return (
+    <TableRow
+      ref={setNodeRef}
+      hover
+      sx={{
+        position: "relative",
+        zIndex: isDragging ? 2 : undefined,
+        bgcolor: isDragging ? "#FBF7F2" : undefined,
+        boxShadow: isDragging ? "0 6px 18px rgba(36,26,19,0.15)" : undefined,
+        // Rows only move up and down.
+        transform: CSS.Translate.toString(transform ? { ...transform, x: 0 } : null),
+        transition,
+        "& td": { opacity: s.is_active ? 1 : 0.7 },
+      }}
+    >
+      <TableCell sx={{ width: 48, pr: "0 !important" }}>
+        <Tooltip title="Drag to move">
+          <IconButton size="small" aria-label={`Move ${title}`} sx={{ cursor: "grab", color: "text.secondary", touchAction: "none" }} {...attributes} {...listeners}>
+            <GripVertical size={18} aria-hidden="true" />
+          </IconButton>
+        </Tooltip>
+      </TableCell>
+      <TableCell sx={{ py: 1.25 }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+          <Thumb src={thumb} icon={LayoutTemplate} wide />
+          <Box sx={{ minWidth: 0 }}>
+            {info?.editable ? (
+              <Box component={Link} href={`/admin/sections/${s.id}`} sx={{ fontWeight: 600, fontSize: 15, color: "text.primary", textDecoration: "none", overflowWrap: "anywhere", "&:hover": { textDecoration: "underline" } }}>
+                {title}
+              </Box>
+            ) : (
+              <Typography sx={{ fontWeight: 600, fontSize: 15, overflowWrap: "anywhere" }}>{title}</Typography>
+            )}
+            <Typography sx={{ fontSize: 12, color: "text.secondary", overflowWrap: "anywhere", display: { md: "none" } }}>{detail}</Typography>
+          </Box>
+        </Stack>
+      </TableCell>
+      <TableCell sx={{ ...from("md"), color: "text.secondary", maxWidth: 280, overflowWrap: "anywhere" }}>{detail}</TableCell>
+      <TableCell sx={{ ...from("lg"), color: "text.secondary", whiteSpace: "nowrap" }}>{info?.label ?? s.type}</TableCell>
+      <TableCell><ShowSwitch checked={s.is_active} onChange={onToggle} disabled={busy} name={title} /></TableCell>
+      <TableCell align="right">
+        <RowActions
+          name={title}
+          editHref={info?.editable ? `/admin/sections/${s.id}` : s.type === "journal" ? "/admin/articles" : undefined}
+          editDisabledReason="This section's content is part of the site design. You can move, hide or delete it here."
+          onDelete={onDelete}
+          busy={busy}
+        />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export function SectionList({ initial }: { initial: ListedSection[] }) {
+  const router = useRouter();
+  const [items, setItems] = useState(initial);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [confirming, setConfirming] = useState<ListedSection | null>(null);
+  const [pending, startTransition] = useTransition();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  // Keep the list in step with the server after each refresh.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setItems(initial);
+  }
+
+  const run = (fn: () => Promise<ActionResult>, ok?: string, onFail?: () => void) =>
+    startTransition(async () => {
+      const r = await fn();
+      if (r.ok) {
+        if (ok) setNotice({ kind: "success", text: ok });
+        router.refresh();
+      } else {
+        onFail?.();
+        setNotice({ kind: "error", text: r.error });
+      }
+    });
+
+  function onDragEnd(e: DragEndEvent) {
+    if (!e.over || e.active.id === e.over.id) return;
+    const before = items;
+    const next = arrayMove(items, items.findIndex((i) => i.id === e.active.id), items.findIndex((i) => i.id === e.over!.id));
+    setItems(next);
+    run(() => reorderSections(next.map((i) => i.id)), "New order saved. It is live on the website.", () => setItems(before));
+  }
+
+  function toggle(s: ListedSection) {
+    const before = items;
+    setItems(items.map((i) => (i.id === s.id ? { ...i, is_active: !i.is_active } : i)));
+    run(() => setSectionActive(s.id, !s.is_active), s.is_active ? "Hidden from the website." : "Shown on the website.", () => setItems(before));
+  }
+
+  function remove(s: ListedSection) {
+    setConfirming(null);
+    const before = items;
+    setItems(items.filter((i) => i.id !== s.id));
+    run(() => deleteSection(s.id), "Section deleted.", () => setItems(before));
+  }
+
+  function add(type: SectionType) {
+    startTransition(async () => {
+      const r = await createSection(type);
+      if (r.ok && r.id) router.push(`/admin/sections/${r.id}`);
+      else if (!r.ok) setNotice({ kind: "error", text: r.error });
+    });
+  }
+
+  const snackbar = (
+    <Snackbar open={!!notice} autoHideDuration={notice?.kind === "error" ? null : 4000} onClose={() => setNotice(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+      {notice ? <Alert severity={notice.kind} variant="filled" onClose={() => setNotice(null)}>{notice.text}</Alert> : undefined}
+    </Snackbar>
+  );
+
+  if (items.length === 0) {
+    return (
+      <Paper sx={{ p: 3 }}>
+        <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+          <Typography variant="h2" component="h2">Start from the current home page</Typography>
+          <Typography color="text.secondary">
+            The website is showing its built-in layout. Copy it here once, then you can edit, reorder, hide and add sections.
+          </Typography>
+          <Button variant="contained" disabled={pending} onClick={() => run(importDefaultLayout, "Layout copied. You can start editing.")}>
+            {pending ? "Copying…" : "Copy the current layout"}
+          </Button>
+        </Stack>
+        {snackbar}
+      </Paper>
+    );
+  }
+
+  return (
+    <ListCard
+      title="Home page sections"
+      count={items.length}
+      tools={<Button variant="contained" onClick={() => setPicking(true)} startIcon={<Plus size={18} aria-hidden="true" />} sx={{ bgcolor: DARK, "&:hover": { bgcolor: "#3A2B20" }, whiteSpace: "nowrap" }}>Add section</Button>}
+    >
+      <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 1.5 }}>Top to bottom, in the order they appear on the home page. Drag a row by its handle to move it.</Typography>
+      <DndContext id="admin-sections" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <TableContainer sx={{ position: "relative" }}>
+          <Table sx={TABLE_SX}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ width: 48 }}><SrOnly>Move</SrOnly></TableCell>
+                <TableCell>Section</TableCell>
+                <TableCell sx={from("md")}>Shows</TableCell>
+                <TableCell sx={from("lg")}>Type</TableCell>
+                <TableCell><ShownHeader /></TableCell>
+                <TableCell align="right"><ActionsHeader /></TableCell>
+              </TableRow>
+            </TableHead>
+            <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+              <TableBody>
+                {items.map((s) => (
+                  <Row key={s.id} s={s} busy={pending} onToggle={() => toggle(s)} onDelete={() => setConfirming(s)} />
+                ))}
+              </TableBody>
+            </SortableContext>
+          </Table>
+        </TableContainer>
+      </DndContext>
+
+      <Dialog open={picking} onClose={() => setPicking(false)} fullWidth maxWidth="md">
+        <DialogTitle>Add a section</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>It is added at the bottom, hidden, so you can fill it in before anyone sees it.</DialogContentText>
+          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" } }}>
+            {SECTION_TYPES.filter((t) => SECTION_INFO[t].editable).map((t) => (
+              <Card key={t} variant="outlined">
+                <CardActionArea disabled={pending} onClick={() => add(t)} sx={{ height: "100%" }}>
+                  <CardContent>
+                    <Typography sx={{ fontWeight: 700 }}>{SECTION_INFO[t].label}</Typography>
+                    <Typography variant="body2" color="text.secondary">{SECTION_INFO[t].help}</Typography>
+                  </CardContent>
+                </CardActionArea>
+              </Card>
+            ))}
+          </Box>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setPicking(false)}>Cancel</Button></DialogActions>
+      </Dialog>
+
+      <Dialog open={!!confirming} onClose={() => setConfirming(null)}>
+        <DialogTitle>Delete this section?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            &ldquo;{confirming ? describe(confirming).title : ""}&rdquo; will be removed for good. To keep it for later, switch it to Hidden instead.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(null)}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={() => confirming && remove(confirming)}>Delete</Button>
+        </DialogActions>
+      </Dialog>
+      {snackbar}
+    </ListCard>
+  );
+}

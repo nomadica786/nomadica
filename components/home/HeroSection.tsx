@@ -3,7 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import type { Banner } from "@/lib/shopify/content";
+/** One hero slide, as set up in /admin. */
+export type HeroSlide = {
+  id: string;
+  title: string;
+  desktopImage: string;
+  mobileImage?: string;
+  alt: string;
+  href: string;
+};
 
 /**
  * Slides come from the "banner" metaobjects in Shopify (placement "hero"), or the built-in
@@ -13,7 +21,7 @@ import type { Banner } from "@/lib/shopify/content";
 const INTERVAL_MS = 6000;
 const SWIPE_THRESHOLD_PX = 40;
 
-export function HeroSection({ slides }: { slides: Banner[] }) {
+export function HeroSection({ slides }: { slides: HeroSlide[] }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   // Paused by the shopper with the pause button.
   const [userPaused, setUserPaused] = useState(false);

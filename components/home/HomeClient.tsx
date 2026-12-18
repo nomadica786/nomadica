@@ -13,24 +13,50 @@ import { TickerStrip } from "@/components/home/TickerStrip";
 import { JournalSection } from "@/components/home/JournalSection";
 import { AboutSection } from "@/components/home/AboutSection";
 import { JourneyBanner } from "@/components/home/JourneyBanner";
-import type { HomeBanners } from "@/lib/shopify/content";
+import { ImageGrid } from "@/components/home/ImageGrid";
+import { TextBlock } from "@/components/home/TextBlock";
+import { VideoRow } from "@/components/home/VideoRow";
+import type { Section, SectionData } from "@/lib/content/sections";
+import { safeHref } from "@/lib/content/links";
 
-// The home page still loads its data in the browser (the API helpers call this app's
-// own /api routes), but every request now runs in parallel and each section shows its
-// own skeleton, error + Retry, or hides itself when it has nothing to show.
+// The page is a list of sections managed in /admin (see lib/content/sections.ts), drawn in
+// order. Shopify data still loads in the browser through this app's /api routes, all in
+// parallel; each section shows its own skeleton, error + Retry, or hides when empty.
 
 // Shopify payloads from the /api routes are untyped JSON.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
-
-/** How many collection carousels the home page shows. */
-const COLLECTION_SLOTS = 5;
 
 type CollectionSection = {
   handle: string;
   title: string;
   products: Json[];
   error: boolean;
+};
+
+/** Collection rows name a Shopify handle, or a slot: the nth collection in the home order. */
+type CollectionRef = { handle?: string; slot?: number };
+
+function collectionRefs(sections: Section[]): CollectionRef[] {
+  return sections
+    .filter((s): s is Section<"product_row"> => s.type === "product_row")
+    .map((s) => s.data)
+    .filter((d) => d.source === "collection")
+    .map((d) => (d.collectionHandle ? { handle: d.collectionHandle } : { slot: d.collectionSlot ?? 0 }));
+}
+
+const refKey = (ref: CollectionRef) => (ref.handle ? `h:${ref.handle}` : `s:${ref.slot}`);
+
+const IMAGE_BANNER_SIZES: Record<SectionData<"image_banner">["aspect"], { aspect: string; minHeightClass?: string }> = {
+  hero: { aspect: "2000/695", minHeightClass: "min-h-[140px] sm:min-h-[250px] md:min-h-[400px] lg:min-h-[450px]" },
+  wide: { aspect: "2000/923", minHeightClass: "min-h-[170px] sm:min-h-[290px] md:min-h-[350px] lg:min-h-[470px] xl:min-h-[590px] 2xl:min-h-[700px]" },
+  strip: { aspect: "1536/454" },
+};
+
+const BACKGROUNDS: Record<SectionData<"product_row">["background"], string | undefined> = {
+  sand: undefined, // ProductCarouselSection's default
+  white: "#FFFFFF",
+  image: undefined,
 };
 
 /** Shopify product node -> the shape groupProducts / ProductCarouselSection expect. */
@@ -56,19 +82,20 @@ function mapProductNode(node: Json) {
   };
 }
 
-export default function HomeClient({ banners }: { banners: HomeBanners }) {
-  const mid1 = banners.mid_banner_1;
-  const mid2 = banners.mid_banner_2;
+export default function HomeClient({ sections }: { sections: Section[] }) {
   const [loading, setLoading] = useState(true);
   const [collections, setCollections] = useState<Json[]>([]);
   const [collectionsError, setCollectionsError] = useState(false);
   const [newArrivals, setNewArrivals] = useState<Json[]>([]);
   const [bestSellers, setBestSellers] = useState<Json[]>([]);
   const [productsError, setProductsError] = useState(false);
-  const [collectionSections, setCollectionSections] = useState<CollectionSection[]>([]);
+  // Keyed by refKey(): the products of each collection row.
+  const [collectionSections, setCollectionSections] = useState<Record<string, CollectionSection>>({});
   const [journalArticles, setJournalArticles] = useState<Json[]>([]);
   const [journalError, setJournalError] = useState(false);
   const requestId = useRef(0);
+  // Which collections to load; a string so the loader only changes when the rows do.
+  const refsKey = JSON.stringify(collectionRefs(sections));
 
   const loadHomeData = useCallback(async () => {
     const id = ++requestId.current;
@@ -112,27 +139,30 @@ export default function HomeClient({ banners }: { banners: HomeBanners }) {
         return { ok: false as const, items: [] as Json[] };
       });
 
-    const collectionProductsPromise = collectionsPromise.then(({ items }) =>
-      Promise.all(
-        sortCollections(items)
-          .slice(0, COLLECTION_SLOTS)
-          .map(async (col: Json) => {
-            try {
-              const res = await api.collections.getByHandle(col.handle, 10);
-              const edges = res?.collectionByHandle?.products?.edges || [];
-              return {
-                handle: col.handle as string,
-                title: (res?.collectionByHandle?.title || col.title || col.handle) as string,
-                raw: edges.map((e: Json) => mapProductNode(e.node)) as Json[],
-                error: false,
-              };
-            } catch (err) {
-              console.error(`Error loading collection products for ${col.handle}:`, err);
-              return { handle: col.handle as string, title: (col.title || col.handle) as string, raw: [] as Json[], error: true };
-            }
-          })
-      )
-    );
+    const refs = JSON.parse(refsKey) as CollectionRef[];
+    const collectionProductsPromise = collectionsPromise.then(({ items }) => {
+      const ordered = sortCollections(items);
+      return Promise.all(
+        refs.map(async (ref) => {
+          const col: Json = ref.handle ? items.find((c: Json) => c.handle === ref.handle) ?? { handle: ref.handle } : ordered[ref.slot ?? 0];
+          if (!col?.handle) return null; // Fewer collections than slots: the row hides.
+          try {
+            const res = await api.collections.getByHandle(col.handle, 10);
+            const edges = res?.collectionByHandle?.products?.edges || [];
+            return {
+              key: refKey(ref),
+              handle: col.handle as string,
+              title: (res?.collectionByHandle?.title || col.title || col.handle) as string,
+              raw: edges.map((e: Json) => mapProductNode(e.node)) as Json[],
+              error: false,
+            };
+          } catch (err) {
+            console.error(`Error loading collection products for ${col.handle}:`, err);
+            return { key: refKey(ref), handle: col.handle as string, title: (col.title || col.handle) as string, raw: [] as Json[], error: true };
+          }
+        })
+      );
+    });
 
     const [mockups, products, journal, cols, colProducts] = await Promise.all([
       mockupsPromise,
@@ -155,19 +185,20 @@ export default function HomeClient({ banners }: { banners: HomeBanners }) {
     setBestSellers(sellers);
     setCollectionsError(!cols.ok);
     setCollections(cols.items);
-    setCollectionSections(
-      colProducts.map((c) => {
-        // An empty collection falls back to products whose type matches its handle.
-        const source = c.raw.length > 0 || c.error
-          ? c.raw
-          : products.items.filter((p: Json) => p.category?.toLowerCase() === c.handle.toLowerCase());
-        return { handle: c.handle, title: c.title, error: c.error, products: groupProducts(source, mockups).slice(0, 5) };
-      })
-    );
+    const byKey: Record<string, CollectionSection> = {};
+    for (const c of colProducts) {
+      if (!c) continue;
+      // An empty collection falls back to products whose type matches its handle.
+      const source = c.raw.length > 0 || c.error
+        ? c.raw
+        : products.items.filter((p: Json) => p.category?.toLowerCase() === c.handle.toLowerCase());
+      byKey[c.key] = { handle: c.handle, title: c.title, error: c.error, products: groupProducts(source, mockups).slice(0, 5) };
+    }
+    setCollectionSections(byKey);
     setJournalError(!journal.ok);
     setJournalArticles(journal.items);
     setLoading(false);
-  }, []);
+  }, [refsKey]);
 
   useEffect(() => {
     // Data fetching on mount; state is set after the requests resolve.
@@ -179,97 +210,118 @@ export default function HomeClient({ banners }: { banners: HomeBanners }) {
     void loadHomeData();
   }, [loadHomeData]);
 
-  const renderCollection = (index: number, props: { backgroundColor?: string; backgroundImage?: string } = {}) => {
-    const section = collectionSections[index];
-    if (!section) return null;
+  const renderProductRow = (section: Section<"product_row">) => {
+    const d = section.data;
+    const style = {
+      backgroundColor: BACKGROUNDS[d.background],
+      backgroundImage: d.background === "image" && d.backgroundImage ? d.backgroundImage : undefined,
+    };
+    if (d.source === "new" || d.source === "best") {
+      const isNew = d.source === "new";
+      return (
+        <ProductCarouselSection
+          key={section.id}
+          icon={isNew ? Star : TrendingUp}
+          title={d.title || (isNew ? "New Arrivals" : "Bestsellers")}
+          products={isNew ? newArrivals : bestSellers}
+          loading={loading}
+          error={productsError}
+          onRetry={retry}
+          viewAllLink={isNew ? "/shop/new-arrivals" : "/shop/best-sellers"}
+          viewAllText="VIEW ALL"
+          {...style}
+        />
+      );
+    }
+    const ref: CollectionRef = d.collectionHandle ? { handle: d.collectionHandle } : { slot: d.collectionSlot ?? 0 };
+    const col = collectionSections[refKey(ref)];
+    if (!col) return null;
     return (
       <ProductCarouselSection
-        key={section.handle}
-        title={section.title}
-        products={section.products}
+        key={section.id}
+        title={d.title || col.title}
+        products={col.products}
         loading={loading}
-        error={section.error}
+        error={col.error}
         onRetry={retry}
-        viewAllLink={`/collections/${encodeURIComponent(section.handle)}`}
+        viewAllLink={`/collections/${encodeURIComponent(col.handle)}`}
         viewAllText="VIEW ALL"
-        {...props}
+        {...style}
       />
     );
+  };
+
+  const renderSection = (section: Section) => {
+    switch (section.type) {
+      case "hero_slider": {
+        const { slides } = section.data as SectionData<"hero_slider">;
+        return (
+          <HeroSection
+            key={section.id}
+            slides={slides.map((sl, i) => ({
+              id: `${section.id}-${i}`,
+              title: sl.title,
+              desktopImage: sl.image,
+              mobileImage: sl.mobileImage || undefined,
+              alt: sl.alt,
+              href: safeHref(sl.href),
+            }))}
+          />
+        );
+      }
+      case "image_banner": {
+        const d = section.data as SectionData<"image_banner">;
+        return (
+          <ImageBanner
+            key={section.id}
+            image={d.image}
+            mobileImage={d.mobileImage || undefined}
+            href={safeHref(d.href)}
+            label={d.label}
+            alt={d.alt}
+            {...IMAGE_BANNER_SIZES[d.aspect]}
+          />
+        );
+      }
+      case "image_grid":
+        return <ImageGrid key={section.id} {...(section.data as SectionData<"image_grid">)} />;
+      case "text_block":
+        return <TextBlock key={section.id} {...(section.data as SectionData<"text_block">)} />;
+      case "video_row":
+        return <VideoRow key={section.id} {...(section.data as SectionData<"video_row">)} />;
+      case "product_row":
+        return renderProductRow(section as Section<"product_row">);
+      case "collections_grid":
+        return (
+          <CollectionsSection
+            key={section.id}
+            {...(section.data as SectionData<"collections_grid">)}
+            collections={collections}
+            loading={loading}
+            error={collectionsError}
+            onRetry={retry}
+          />
+        );
+      case "ticker":
+        return <TickerStrip key={section.id} />;
+      case "testimonials":
+        // Hidden until real reviews are connected (see TestimonialsSection).
+        return <TestimonialsSection key={section.id} bgTint />;
+      case "journal":
+        return <JournalSection key={section.id} journalArticles={journalArticles} loading={loading} error={journalError} onRetry={retry} />;
+      case "about":
+        return <AboutSection key={section.id} />;
+      case "journey_banner":
+        return <JourneyBanner key={section.id} />;
+      default:
+        return null;
+    }
   };
 
   return (
     <div>
       <h1 className="sr-only">Nomadica: travel-inspired apparel</h1>
-
-      {/* 1. Hero */}
-      <HeroSection slides={banners.hero} />
-
-      {/* 2. Collections */}
-      <CollectionsSection collections={collections} loading={loading} error={collectionsError} onRetry={retry} />
-
-      {/* 3. New Arrivals */}
-      <ProductCarouselSection
-        icon={Star}
-        title="New Arrivals"
-        products={newArrivals}
-        loading={loading}
-        error={productsError}
-        onRetry={retry}
-        viewAllLink="/shop/new-arrivals"
-        viewAllText="VIEW ALL"
-      />
-
-      {/* 4. Best Sellers */}
-      <ProductCarouselSection
-        icon={TrendingUp}
-        title="Bestsellers"
-        products={bestSellers}
-        loading={loading}
-        error={productsError}
-        onRetry={retry}
-        viewAllLink="/shop/best-sellers"
-        viewAllText="VIEW ALL"
-        backgroundColor="#FFFFFF"
-      />
-
-      {/* 5. Banner 1 + ticker */}
-      {mid1 && <ImageBanner
-        image={mid1.desktopImage}
-        mobileImage={mid1.mobileImage}
-        href={mid1.href}
-        label={mid1.title || "Read the Nomadica story"}
-        alt={mid1.alt}
-        aspect="2000/923"
-        minHeightClass="min-h-[170px] sm:min-h-[290px] md:min-h-[350px] lg:min-h-[470px] xl:min-h-[590px] 2xl:min-h-[700px]"
-      />}
-      <TickerStrip />
-
-      {/* 6–7. Collections (Shopify titles, fixed order from CollectionsSection) */}
-      {renderCollection(0, { backgroundColor: "#FFFFFF" })}
-      {renderCollection(1)}
-
-      {/* 8. Testimonials: hidden until real reviews are connected (see TestimonialsSection) */}
-      <TestimonialsSection bgTint />
-
-      {/* 9–10. Collections */}
-      {renderCollection(2, { backgroundColor: "#FFFFFF" })}
-      {renderCollection(3, { backgroundImage: "/beach-bg.jpg" })}
-
-      {/* 11. Banner 2 */}
-      {mid2 && <ImageBanner image={mid2.desktopImage} mobileImage={mid2.mobileImage} href={mid2.href} label={mid2.title || "Shop all Nomadica travel apparel"} alt={mid2.alt} />}
-
-      {/* 12. Collection */}
-      {renderCollection(4, { backgroundColor: "#FFFFFF" })}
-
-      {/* 13. Journal */}
-      <JournalSection journalArticles={journalArticles} loading={loading} error={journalError} onRetry={retry} />
-
-      {/* 14. About */}
-      <AboutSection />
-
-      {/* 15. Journey banner */}
-      <JourneyBanner />
+      {sections.map(renderSection)}
     </div>
   );
 }
-

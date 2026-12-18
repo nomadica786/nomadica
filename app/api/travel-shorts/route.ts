@@ -5,7 +5,7 @@
 // Videos added in Shopify (Content -> Metaobjects -> "travel_video") replace this list as
 // soon as at least one is active; this list is only the fallback.
 import { NextRequest, NextResponse } from 'next/server';
-import { getShopifyTravelVideos } from '@/lib/shopify/content';
+import { getTravelVideos } from '@/lib/content/read';
 
 interface VerifiedVideo {
   id: string;
@@ -258,11 +258,11 @@ export async function GET(request: NextRequest) {
 
     const pageSize = Math.min(Number(searchParams.get('pageSize')) || 10, 24);
     
-    // The store's own videos, in the order set in Shopify. Without any, the built-in list
-    // is filtered and shuffled as before.
-    const shopifyVideos = await getShopifyTravelVideos();
-    const shuffledVideos = shopifyVideos
-      ? shopifyVideos.map((v) => ({ id: v.videoId, title: v.title, author: v.channelTitle }))
+    // The store's own videos, in the order set in /admin > Travel videos. Without any, the
+    // built-in list is filtered and shuffled as before.
+    const adminVideos = await getTravelVideos();
+    const shuffledVideos = adminVideos
+      ? adminVideos.map((v) => ({ id: v.videoId, title: v.title, author: v.channelTitle }))
       : seededShuffle(VERIFIED_YOUTUBE_VIDEOS.filter((video) => {
           const title = video.title.toLowerCase();
           let score = 0;

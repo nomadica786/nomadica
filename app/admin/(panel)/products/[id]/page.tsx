@@ -1,0 +1,23 @@
+import { redirect } from "next/navigation";
+import { Alert } from "@mui/material";
+import { productsBackend } from "@/lib/content/products-backend";
+import type { AdminProductDetail } from "@/lib/content/products";
+import { ProductEditor } from "../../../_components/ProductEditor";
+import { ShopifyNotConnected } from "../../../_components/ShopifyNotConnected";
+
+// The URL carries Shopify's number for the product: /admin/products/123456789.
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^\d{1,20}$/.test(id)) redirect("/admin/products?missing=1");
+  const backend = await productsBackend();
+  if (!backend) return <ShopifyNotConnected />;
+  let product: AdminProductDetail | null;
+  try {
+    product = await backend.get(`gid://shopify/Product/${id}`);
+  } catch (err) {
+    console.error("Could not load the product from Shopify:", err);
+    return <Alert severity="error">Couldn&apos;t load this product from Shopify. Reload the page to try again.</Alert>;
+  }
+  if (!product) redirect("/admin/products?missing=1");
+  return <ProductEditor key={product.id} product={product} />;
+}

@@ -5,6 +5,12 @@ import { SectionError } from "@/components/home/SectionError";
 
 interface CollectionsSectionProps {
   collections: any[];
+  /** Heading; empty = "Discover by Collections". */
+  title?: string;
+  /** Background image; empty = the world map. */
+  backgroundImage?: string;
+  /** Collection handles to show, in order; empty = all in the usual order. */
+  handles?: string[];
   loading: boolean;
   error?: boolean;
   onRetry?: () => void;
@@ -61,17 +67,26 @@ function shortDescription(raw?: string): string {
   return text.slice(0, 87).replace(/\s+\S*$/, "") + "…";
 }
 
-export function CollectionsSection({ collections, loading, error, onRetry }: CollectionsSectionProps) {
+/** The collections to show: the chosen handles in their order, or all in the usual order. */
+export function pickCollections<T extends { handle?: string }>(collections: T[], handles?: string[]): T[] {
+  if (!handles?.length) return sortCollections(collections);
+  const byHandle = new Map(collections.map((c) => [c.handle, c]));
+  return handles.map((h) => byHandle.get(h)).filter((c): c is T => !!c);
+}
+
+export function CollectionsSection({ collections, loading, error, onRetry, title, backgroundImage, handles }: CollectionsSectionProps) {
+  const cards = pickCollections(collections, handles);
+  const bg = backgroundImage?.trim() || "/Map.jpg";
   const isLoading = loading && collections.length === 0;
   const isError = !loading && collections.length === 0 && !!error;
-  if (!isLoading && !isError && collections.length === 0) return null;
+  if (!isLoading && !isError && cards.length === 0) return null;
 
   return (
     <section
       aria-labelledby="home-collections-title"
       style={{
         position: "relative",
-        backgroundImage: "linear-gradient(#faf9f7a6, #faf9f7a6), url('/Map.jpg')",
+        backgroundImage: `linear-gradient(#faf9f7a6, #faf9f7a6), url(${JSON.stringify(encodeURI(bg))})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
@@ -82,7 +97,7 @@ export function CollectionsSection({ collections, loading, error, onRetry }: Col
       <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
         <div style={{ textAlign: "left", marginBottom: "2rem" }}>
           <h2 id="home-collections-title" style={{ fontFamily: "'Playfair Display', sans-serif", fontSize: "clamp(2rem, 2.5vw, 3.5rem)", fontWeight: 700, color: "#1E1E1E", letterSpacing: "-0.04em", textAlign: "left" }}>
-            Discover by <br className="md:hidden" /> Collections
+            {title?.trim() ? title.trim() : <>Discover by <br className="md:hidden" /> Collections</>}
           </h2>
         </div>
 
@@ -94,7 +109,7 @@ export function CollectionsSection({ collections, loading, error, onRetry }: Col
               ? [1, 2, 3, 4, 5].map((i) => (
                   <div key={i} aria-hidden="true" className="skeleton" style={{ aspectRatio: "1/1", borderRadius: "8px" }} />
                 ))
-              : sortCollections(collections).map((col: any) => {
+              : cards.map((col: any) => {
                   const fallback = FALLBACK_META[col.handle];
                   const title = col.title || fallback?.title || col.handle;
                   const description = shortDescription(col.description) || fallback?.description || "";
