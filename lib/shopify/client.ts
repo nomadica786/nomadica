@@ -1,5 +1,14 @@
 // lib/shopify/client.ts
 
+/**
+ * Shopify API version used for every Storefront and Admin request.
+ * Shopify supports each version for about 12 months; update this (or the
+ * SHOPIFY_API_VERSION setting) at least once a year. Supported versions:
+ * https://shopify.dev/docs/api/usage/versioning
+ */
+export const SHOPIFY_API_VERSION =
+  process.env.SHOPIFY_API_VERSION || process.env.NEXT_PUBLIC_SHOPIFY_API_VERSION || '2026-10';
+
 interface GraphQLResponse<T = any> {
   data?: T;
   errors?: Array<{ message: string; extensions?: any }>;
@@ -24,7 +33,7 @@ export class ShopifyClient {
   ) {
     this.shopUrl = shopUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
     this.accessToken = accessToken;
-    this.apiVersion = options.apiVersion || '2024-01';
+    this.apiVersion = options.apiVersion || SHOPIFY_API_VERSION;
   }
 
   protected getEndpoint(api: 'storefront' | 'admin' = 'storefront'): string {
